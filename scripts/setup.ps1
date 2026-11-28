@@ -39,7 +39,16 @@ if ($ToolsOnly) { exit 0 }
 
 foreach ($project in @('front', 'server')) {
     Push-Location (Join-Path $MotiRoot $project)
-    try { Invoke-MotiCommand $MotiNode @($MotiNpm, 'ci', '--no-fund') }
+    try {
+        Invoke-MotiCommand $MotiNode @($MotiNpm, 'ci', '--no-fund')
+        if ($project -eq 'front') {
+            Write-Host 'Preparing the Electron executable'
+            Invoke-MotiCommand $MotiNode @('node_modules/electron/install.js')
+            if (-not (Test-Path -LiteralPath 'node_modules/electron/dist/electron.exe' -PathType Leaf)) {
+                throw 'Electron executable is missing. Check the download output and run setup.cmd again.'
+            }
+        }
+    }
     finally { Pop-Location }
 }
 
