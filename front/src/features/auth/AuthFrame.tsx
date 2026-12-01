@@ -1,17 +1,27 @@
 import { useState, type ReactNode } from 'react';
+import { Check } from 'lucide-react';
 import motiIconUrl from '../../assets/moti-icon.svg';
 import './auth.css';
 
-/** The frame of the sign-in screens: logo, large title, a line under it, the form and the link at the bottom. */
-export default function AuthFrame({ title, sub, foot, children }: { title: string; sub?: ReactNode; foot?: ReactNode; children: ReactNode }) {
+/**
+ * The frame of the sign-in screens in the app-template look (2026-12-01): one card; the login card has a picture band
+ * with the logo on top. Title with its icon, a line under it, the form, and a link at the bottom.
+ */
+export default function AuthFrame({ title, icon, sub, hero = false, foot, children }: {
+  title: string; icon?: ReactNode; sub?: ReactNode; hero?: boolean; foot?: ReactNode; children: ReactNode;
+}) {
   return (
     // A fixed height that scrolls inside, so the window title bar above never scrolls away.
     <div className="auth-page h-screen w-screen">
-      <div className="auth-logo"><img src={motiIconUrl} alt="" draggable={false} />Moti</div>
-      <h1>{title}</h1>
-      {sub && <p className="auth-sub">{sub}</p>}
-      <div className="auth-body">{children}</div>
-      {foot && <p className="auth-foot">{foot}</p>}
+      <div className="auth-card">
+        {hero && <div className="auth-hero" aria-hidden="true"><img src={motiIconUrl} alt="" draggable={false} /></div>}
+        <div className="auth-in">
+          <h1>{icon}{title}</h1>
+          {sub && <p className="auth-sub">{sub}</p>}
+          {children}
+          {foot && <p className="auth-foot">{foot}</p>}
+        </div>
+      </div>
     </div>
   );
 }
@@ -36,12 +46,14 @@ export function CodeInput({ label, value, onChange, id, autoFocus, describedBy }
   );
 }
 
-/** "1 인증 코드 받기 · 2 코드 확인 · 3 새 비밀번호" for the password reset. */
+/** "1 인증 코드 받기 — 2 코드 확인 — 3 비밀번호 바꾸기" for the password reset; finished steps show a check. */
 export function Steps({ steps, current }: { steps: string[]; current: number }) {
   return (
     <ol aria-label="진행 단계" className="auth-steps">
       {steps.map((step, index) => (
-        <li key={step} aria-current={index === current ? 'step' : undefined} data-done={index < current}><b>{index + 1}</b>{step}</li>
+        <li key={step} aria-current={index === current ? 'step' : undefined} data-done={index < current}>
+          <b>{index < current ? <Check size={11} strokeWidth={3} aria-hidden="true" /> : index + 1}</b><span>{step}</span>
+        </li>
       ))}
     </ol>
   );

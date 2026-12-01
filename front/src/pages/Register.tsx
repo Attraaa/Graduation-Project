@@ -1,5 +1,6 @@
 import React, { useRef, useState } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
+import { UserPlus } from 'lucide-react';
 import Button from '../components/Button';
 import { isDuplicateId, registerUser, requestEmailCode } from '../utils/authStore';
 import { useDialog } from '../components/dialog/useDialog';
@@ -91,7 +92,7 @@ const Register = () => {
   };
 
   return (
-    <AuthFrame title="회원가입" sub="Moti와 함께 건강한 습관을 만들어보세요!"
+    <AuthFrame title="회원가입" icon={<UserPlus size={20} />} sub="Moti와 함께 건강한 습관을 만들어보세요!"
       foot={<Link to="/login" className="ui-link">이미 계정이 있으신가요? 로그인</Link>}>
       <form onSubmit={handleRegister} className="auth-form">
         <label className="auth-field"><span>닉네임</span><input type="text" name="nickname" autoComplete="nickname" className="ui-input"
@@ -116,7 +117,7 @@ const Register = () => {
           value={formData.password} onChange={handleChange} required /></label>
         <label className="auth-field"><span>비밀번호 확인</span><input type="password" name="confirmPassword" autoComplete="new-password" className="ui-input"
           value={formData.confirmPassword} onChange={handleChange} required /></label>
-        <Button type="submit" variant="primary" size="big" fullWidth disabled={busy} className="mt-2">가입하기</Button>
+        <Button type="submit" variant="primary" fullWidth disabled={busy} className="mt-1">가입하기</Button>
       </form>
     </AuthFrame>
   );

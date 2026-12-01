@@ -1,10 +1,11 @@
 import type { HistoryRecord } from '../../../../database/eye.ts';
 import { keyboardSummary } from '../../../../database/keyboard.ts';
 import type { KeyboardStored } from '../../../../database/keyboard.ts';
-import { monthDayText } from '../dashboard/format.ts';
+import { longDate, minutesText, monthDayText } from '../dashboard/format.ts';
 import { dayEntries, shiftDate } from '../dashboard/summary.ts';
 import type { EntrySource, TimelineEntry } from '../dashboard/summary.ts';
 import { isLegacy } from './currentPolicies.ts';
+import { MODE_NAME } from './labels.ts';
 
 export type CalendarView = 'week' | 'month';
 export type EntryMode = TimelineEntry['mode'];
@@ -108,6 +109,13 @@ export function calendarDays(dates: string[], byDate: Map<string, HistoryEntry[]
     return { date, modes: MODES.filter(mode => entries.some(entry => entry.mode === mode)),
       totalMs: entries.reduce((sum, entry) => sum + entryMs(entry), 0), isToday: date === today, isFuture: date > today };
   });
+}
+
+/** What a screen reader says for a calendar day: "12월 1일 (화), 상체, 키보드 1시간 5분" or the empty or loading state. */
+export function spokenDay(day: CalendarDay, recordsStatus: 'loading' | 'error' | 'ready') {
+  if (day.modes.length) return `${longDate(day.date)}, ${day.modes.map(mode => MODE_NAME[mode]).join(', ')} ${minutesText(day.totalMs)}`;
+  const empty = { loading: '기록 불러오는 중', error: '기록을 불러오지 못함', ready: '기록 없음' };
+  return `${longDate(day.date)}, ${empty[day.isFuture ? 'ready' : recordsStatus]}`;
 }
 
 /** Closest dates with rows before and after `date` inside the loaded range; never after today. */

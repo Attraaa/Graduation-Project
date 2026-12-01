@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react';
-import { BarChart2 } from 'lucide-react';
+import { BarChart2, CalendarDays, ChevronDown } from 'lucide-react';
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import Page from '../components/layout/Page';
 import { usePane } from '../components/layout/pane';
@@ -8,6 +8,7 @@ import { SourceError, SourceLoading } from '../features/dashboard/SourceState';
 import { longDate } from '../features/dashboard/format';
 import { pastDateOrNull } from '../features/dashboard/summary';
 import KeyboardStatistics from '../features/keyboard/KeyboardStatistics';
+import CalendarPopover from '../features/history/CalendarPopover';
 import { todayDateKey } from '../features/records/views';
 import UpperBodyPanel from '../features/statistics/UpperBodyPanel';
 import type { PeriodDays } from '../features/statistics/period';
@@ -53,6 +54,9 @@ export default function Statistics() {
   const shownDate = pickedDate ?? (days === 1 ? end : summary.days.findLast(day => day.hasRecords)?.date ?? end);
   const shownDay = summary.days.find(day => day.date === shownDate);
   const tabs = useRef<Partial<Record<StatMode, HTMLButtonElement | null>>>({});
+  // The day of the 1-day view is chosen in the small calendar shared with AI 총평 (2026-12-01), not the system date box.
+  const dateButton = useRef<HTMLButtonElement>(null);
+  const [choosingDate, setChoosingDate] = useState(false);
   useLayoutEffect(() => {
     if (state?.focusStatisticsTab) tabs.current[mode]?.focus({ preventScroll: true });
   }, [mode, state]);
@@ -104,9 +108,15 @@ export default function Statistics() {
           ))}
         </div>
         <div className="flex flex-wrap items-center gap-2 py-1.5">
-          {days === 1 && <input type="date" aria-label="조회 날짜" value={end} max={today}
-            onChange={event => { if (pastDateOrNull(event.target.value, today)) update('end', event.target.value); }}
-            className="ui-input h-8 w-auto py-0 text-[13px]" />}
+          {days === 1 && <div className="relative">
+            <button ref={dateButton} type="button" className="ui-btn" aria-haspopup="dialog" aria-expanded={choosingDate}
+              aria-label={`조회 날짜 ${longDate(end)}`} onClick={() => setChoosingDate(open => !open)}>
+              <CalendarDays size={15} />{longDate(end)}<ChevronDown size={14} className="text-muted" />
+            </button>
+            {choosingDate && <CalendarPopover label="조회 날짜 고르기" from={end} today={today} trigger={dateButton} className="right-0 top-full mt-1.5"
+              onClose={() => setChoosingDate(false)}
+              onSelect={date => { if (pastDateOrNull(date, today)) update('end', date); setChoosingDate(false); dateButton.current?.focus(); }} />}
+          </div>}
           {end !== today && (
             <button type="button" onClick={() => update('end', today)} className="ui-link text-[13px]">{days === 1 ? '오늘 보기' : '오늘까지 보기'}</button>
           )}

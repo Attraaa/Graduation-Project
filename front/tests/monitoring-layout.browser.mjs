@@ -747,6 +747,8 @@ try {
 
   await goHome('상체');
   await modeButton('상체', '시작'); await modeButton('키보드', '시작');
+  // A sidebar start moves to home in a router transition; a dialog opened before it lands would close with the page.
+  await text('.page-head h1', '키보드');
   await openSettings('데이터 관리'); await click('button', '통계 삭제');
   const notice = 'dialog[role="alertdialog"]';
   await text(notice, 'moti 계정');

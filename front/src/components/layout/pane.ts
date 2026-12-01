@@ -9,11 +9,13 @@ export const paneWidth = (size: PaneSize, pageWidth: number) => (size === 'wide'
 export interface PaneState {
   open: boolean;
   overlay: boolean;
+  /** The page width last measured, for the pane's own width. */
+  width: number;
   show: () => void;
   hide: () => void;
   toggle: () => void;
-  /** Called by Page with whether its width leaves room for the pane beside the body. */
-  measure: (overlay: boolean) => void;
+  /** Called by Page with its width: before the first paint and on every resize. */
+  measure: (pageWidth: number, size: PaneSize) => void;
 }
 
 /**
@@ -24,6 +26,7 @@ export function usePane(screen: string): PaneState {
   const key = `postureAI.pane.${screen}`;
   const [overlay, setOverlay] = useState(false);
   const [drawer, setDrawer] = useState(false);
+  const [width, setWidth] = useState(0);
   const [kept, setKept] = useState(() => readPreference(key) !== 'closed');
   const overlayNow = useRef(false);
   const set = useCallback((next: boolean) => {
@@ -31,7 +34,9 @@ export function usePane(screen: string): PaneState {
     setKept(next);
     writePreference(key, next ? 'open' : 'closed');
   }, [key]);
-  const measure = useCallback((next: boolean) => {
+  const measure = useCallback((pageWidth: number, size: PaneSize) => {
+    setWidth(pageWidth);
+    const next = pageWidth - paneWidth(size, pageWidth) < MIN_BODY_PX;
     if (overlayNow.current === next) return;
     overlayNow.current = next;
     setOverlay(next);
@@ -41,5 +46,5 @@ export function usePane(screen: string): PaneState {
   const show = useCallback(() => set(true), [set]);
   const hide = useCallback(() => set(false), [set]);
   const toggle = useCallback(() => set(!open), [set, open]);
-  return { open, overlay, show, hide, toggle, measure };
+  return { open, overlay, width, show, hide, toggle, measure };
 }

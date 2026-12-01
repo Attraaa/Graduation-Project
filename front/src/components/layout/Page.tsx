@@ -1,6 +1,6 @@
-import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useId, useLayoutEffect, useRef, type ReactNode } from 'react';
 import { PanelRightClose, PanelRightOpen, X } from 'lucide-react';
-import { MIN_BODY_PX, paneWidth, type PaneSize, type PaneState } from './pane';
+import { paneWidth, type PaneSize, type PaneState } from './pane';
 
 export interface PaneProps {
   state: PaneState;
@@ -25,18 +25,15 @@ export default function Page({ title, icon, sub, actions, tabs, pane, foot, fixe
   const toggle = useRef<HTMLButtonElement>(null);
   const close = useRef<HTMLButtonElement>(null);
   const paneId = useId();
-  const [width, setWidth] = useState(0);
   const size = pane?.size ?? 'normal';
   const measure = pane?.state.measure;
   useLayoutEffect(() => {
     const element = page.current;
-    if (!element) return;
-    // The first notice arrives right after observe(), before the page is shown.
-    const observer = new ResizeObserver(([entry]) => {
-      const next = entry.contentRect.width;
-      setWidth(next);
-      measure?.(next - paneWidth(size, next) < MIN_BODY_PX);
-    });
+    if (!element || !measure) return;
+    // Measured before the first paint, so a press right after the page opens already knows whether the pane is a
+    // drawer; the observer follows later resizes.
+    measure(element.getBoundingClientRect().width, size);
+    const observer = new ResizeObserver(([entry]) => measure(entry.contentRect.width, size));
     observer.observe(element);
     return () => observer.disconnect();
   }, [measure, size]);
@@ -69,7 +66,7 @@ export default function Page({ title, icon, sub, actions, tabs, pane, foot, fixe
   </button>;
   return (
     <div ref={page} className="page" data-pane-mode={pane?.state.overlay ? 'overlay' : 'inline'}
-      style={pane ? { ['--pane-w' as string]: `${paneWidth(size, width)}px` } : undefined}>
+      style={pane ? { ['--pane-w' as string]: `${paneWidth(size, pane.state.width)}px` } : undefined}>
       <div className="page-main">
         <header className="page-head">
           <h1>{icon}{title}</h1>

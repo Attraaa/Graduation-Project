@@ -94,9 +94,8 @@ const LearningHistory = () => {
       <div className="mx-auto max-w-4xl space-y-1">
         {view === 'week'
           ? <WeekStrip days={days} selected={date} recordsStatus={calendarStatus} focusSelected={focusDate} onSelect={chooseInStrip} />
-          : <HistoryCalendar header={false} title={periodTitle(view, dates)} days={days} blanks={leadingBlanks(view, dates)} selected={date}
-            recordsStatus={calendarStatus} focusSelected={focusDate} canForward={canMoveForward(view, date, today)}
-            onSelect={choose} onMove={direction => choose(movePeriod(view, date, direction, today))} />}
+          : <HistoryCalendar days={days} blanks={leadingBlanks(view, dates)} selected={date}
+            recordsStatus={calendarStatus} focusSelected={focusDate} onSelect={choose} />}
         {loading && <p role="status" className="pt-3 text-sm text-muted">
           {[status.history === 'loading' && '상체', status.keyboard === 'loading' && '키보드'].filter(Boolean).join(', ')} 기록을 불러오는 중이에요
         </p>}

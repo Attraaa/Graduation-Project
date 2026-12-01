@@ -99,7 +99,6 @@ export default function NearbyHospitals() {
         <button type="submit" disabled={busy} className={BUTTON_STRONG}><Search aria-hidden="true" size={16} />찾기</button>
         <button type="button" disabled={busy} onClick={locate} className={BUTTON}><LocateFixed aria-hidden="true" size={16} />현재 위치</button>
       </form>
-      <p className="text-xs text-muted">입력한 위치와 현재 위치는 이번 검색에만 쓰고 저장하지 않아요. 현재 위치는 약 1km 단위로만 보내요.</p>
 
       {busy && <p aria-live="polite" className="text-sm text-muted">주변 병원을 찾고 있어요…</p>}
       {message && <div role="alert" className="flex flex-wrap items-center gap-2">

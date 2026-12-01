@@ -11,9 +11,7 @@ import ReviewCards, { BotMessage } from '../features/ai-review/ReviewCards';
 import { SourceError } from '../features/dashboard/SourceState';
 import { longDate, monthDayText } from '../features/dashboard/format';
 import { pastDateOrNull, shiftDate } from '../features/dashboard/summary';
-import { calendarDays, canMoveForward, leadingBlanks, movePeriod, periodTitle, visibleDates } from '../features/history/calendar';
-import HistoryCalendar from '../features/history/HistoryCalendar';
-import { useHistoryData } from '../features/history/useHistoryData';
+import CalendarPopover from '../features/history/CalendarPopover';
 import { todayDateKey } from '../features/records/views';
 import { useReviewInput } from '../features/ai-review/useReviewInput';
 import NearbyHospitals from '../features/hospitals/NearbyHospitals';
@@ -32,20 +30,13 @@ export default function AiReview() {
   const from = pastDateOrNull(params.get('date'), today) ?? today;
   const end = pastDateOrNull(params.get('to'), today);
   const to = end && end >= from && end <= shiftDate(from, MAX_REVIEW_DAYS - 1) ? end : from;
-  const [visibleMonth, setVisibleMonth] = useState<string | null>(null);
   const [rangeStart, setRangeStart] = useState<string | null>(null);
   const [rangeError, setRangeError] = useState(false);
   const [picking, setPicking] = useState(false);
   const choosingEnd = rangeStart === from && from === to;
-  const month = visibleMonth ?? to;
-  const dates = visibleDates('month', month);
-  const { byDate, status } = useHistoryData('month', month, today);
-  const calendarStatus = status.history === 'loading' || status.keyboard === 'loading' ? 'loading'
-    : status.history === 'ready' && status.keyboard === 'ready' ? 'ready' : 'error';
   const { owner, input, days, loading, failed, retry } = useReviewInput(from, to);
   const [result, setResult] = useState<Result | null>(null);
   const pending = useRef<AbortController | null>(null);
-  const picker = useRef<HTMLDivElement>(null);
   const pickerButton = useRef<HTMLButtonElement>(null);
   const pane = usePane('review');
   const key = `${owner}:${from}:${to}`;
@@ -53,19 +44,6 @@ export default function AiReview() {
   const shown = result?.key === key ? result : null;
   const generating = shown?.status === 'loading';
   const selectedDates = from === to ? longDate(from) : `${monthDayText(from)} ~ ${monthDayText(to)}`;
-
-  // The calendar closes on Escape or a press outside it, like a menu.
-  useEffect(() => {
-    if (!picking) return;
-    const close = (event: Event) => {
-      if (event instanceof KeyboardEvent ? event.key !== 'Escape' : picker.current?.contains(event.target as Node) || pickerButton.current?.contains(event.target as Node)) return;
-      setPicking(false);
-      if (event instanceof KeyboardEvent) pickerButton.current?.focus();
-    };
-    document.addEventListener('keydown', close);
-    document.addEventListener('pointerdown', close);
-    return () => { document.removeEventListener('keydown', close); document.removeEventListener('pointerdown', close); };
-  }, [picking]);
 
   const chooseDate = (next: string) => {
     const [start, finish] = choosingEnd ? [from, next].sort() : [next, next];
@@ -75,8 +53,7 @@ export default function AiReview() {
     }
     setRangeStart(choosingEnd ? null : next);
     setRangeError(false);
-    setVisibleMonth(next);
-    if (choosingEnd) setPicking(false);
+    if (choosingEnd) { setPicking(false); pickerButton.current?.focus(); }
     if (start !== from || finish !== to) {
       setParams(start === finish ? { date: start } : { date: start, to: finish }, { replace: true });
       setResult(null);
@@ -97,21 +74,16 @@ export default function AiReview() {
   };
 
   const composer = <div className="relative mx-4 mb-3.5 mt-2.5">
-    {picking && <div ref={picker} role="dialog" aria-label="총평 날짜 고르기"
-      className="absolute bottom-full left-0 z-20 mb-2 w-[min(440px,100%)] space-y-2 rounded-xl border border-border bg-surface p-2 shadow-2xl">
-      <HistoryCalendar title={periodTitle('month', dates)} days={calendarDays(dates, byDate, today)}
-        blanks={leadingBlanks('month', dates)} selected={from} rangeEnd={to} recordsStatus={calendarStatus}
-        canForward={canMoveForward('month', month, today)} onSelect={chooseDate}
-        onMove={direction => setVisibleMonth(movePeriod('month', month, direction, today))} />
-      <div className="flex items-center justify-between gap-2 px-1">
+    {picking && <CalendarPopover label="총평 날짜 고르기" from={from} to={to} today={today} trigger={pickerButton}
+      className="bottom-full left-0 mb-2" onSelect={chooseDate} onClose={() => setPicking(false)}
+      footer={<>
         <p role={rangeError ? 'alert' : undefined} className={`text-xs ${rangeError ? 'font-bold text-danger-text' : 'text-muted'}`}>
           {rangeError ? '최대 7일까지 선택할 수 있어요.' : choosingEnd
             ? '종료일을 선택하거나 선택한 하루의 총평을 받아보세요.'
             : '두 날짜를 선택하면 최대 7일까지 함께 볼 수 있어요.'}
         </p>
         <button type="button" className="ui-btn is-sm" onClick={() => { setPicking(false); pickerButton.current?.focus(); }}>닫기</button>
-      </div>
-    </div>}
+      </>} />}
     <section aria-label="선택한 날짜의 측정 기록" className="overflow-hidden rounded-[10px] border border-border-strong bg-surface">
       <div className="max-h-40 space-y-2 overflow-y-auto px-3 py-2.5">
         <h2 className="text-[12.5px] font-extrabold text-heading">{`보낼 기록 · ${selectedDates}`}</h2>

@@ -87,11 +87,13 @@ test('the login screen offers finding the ID and resetting the password', () => 
 
 test('resetting a password asks for the ID and email first; the code and new-password steps come later', () => {
   const out = page(app.FindPassword);
-  assert.match(out, /<h1[^>]*>비밀번호 재설정<\/h1>/);
+  // The app-template card puts an icon before the title (2026-12-01).
+  assert.match(out, /<h1[^>]*>(?:<svg[^]*?<\/svg>)?비밀번호 재설정<\/h1>/);
   assert.match(out, /<label[^>]*><span>아이디<\/span><input type="text"[^>]*required/);
   assert.match(out, /<label[^>]*><span>이메일<\/span><input type="email"[^>]*required/);
   assert.match(out, />인증 코드 받기<\/button>/);
-  assert.doesNotMatch(out, /인증 코드 6자리|새 비밀번호|type="password"/);
+  // The step list names the later steps; their fields are not there yet.
+  assert.doesNotMatch(out, /인증 코드 6자리|새 비밀번호 \(6자 이상\)|type="password"/);
 });
 
 test('registration asks for the email used to find the account and a code mailed to it', () => {
