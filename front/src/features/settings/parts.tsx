@@ -2,43 +2,47 @@ import type { ReactNode } from 'react';
 import { Minus, Plus, X } from 'lucide-react';
 import ModalFrame from '../../components/dialog/ModalFrame';
 
-export const INPUT = 'h-10 w-full rounded-xl border border-border bg-surface-muted px-3 text-sm text-heading placeholder:text-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-secondary/40';
-const BUTTON_BASE = 'inline-flex h-10 shrink-0 items-center justify-center gap-1.5 rounded-xl px-4 text-sm font-semibold transition disabled:cursor-default disabled:opacity-40';
-export const BUTTON = `${BUTTON_BASE} border border-border bg-surface text-heading hover:bg-nav-active`;
-export const BUTTON_STRONG = `${BUTTON_BASE} bg-heading text-surface hover:opacity-90`;
-export const BUTTON_DANGER = `${BUTTON_BASE} bg-button-danger text-white hover:brightness-95`;
+export const INPUT = 'ui-input';
+export const BUTTON = 'ui-btn is-lg';
+export const BUTTON_STRONG = 'ui-btn is-lg is-primary';
+export const BUTTON_DANGER = 'ui-btn is-lg is-danger';
 
-/** One settings widget with an icon, title, and content. */
-export function SettingsCard({ title, icon, iconClass = 'bg-track text-heading', className = '', children }: {
-  title: string; icon: ReactNode; iconClass?: string; className?: string; children: ReactNode;
-}) {
+/** A group of rows in 환경설정, separated from the next by a line. */
+export function SettingsGroup({ title, children }: { title?: string; children: ReactNode }) {
   return (
-    <section aria-label={title} className={`flex flex-col gap-4 rounded-2xl border border-border bg-surface p-4 ${className}`}>
-      <div className="flex items-center gap-2">
-        <span aria-hidden="true" className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${iconClass}`}>{icon}</span>
-        <h2 className="font-bold text-heading">{title}</h2>
-      </div>
+    <div className="flex flex-col gap-3 border-b border-border pb-4 last:border-b-0 last:pb-0">
+      {title && <h4 className="text-[13.5px] font-extrabold text-heading">{title}</h4>}
       {children}
-    </section>
+    </div>
+  );
+}
+
+/** One setting: its name and a short line on the left, the control on the right. */
+export function SettingRow({ title, detail, children }: { title: string; detail?: ReactNode; children: ReactNode }) {
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+      <div className="min-w-0">
+        <p className="text-[13.5px] font-bold text-heading">{title}</p>
+        {detail && <p className="text-xs text-muted">{detail}</p>}
+      </div>
+      <div className="flex flex-wrap items-center justify-end gap-2">{children}</div>
+    </div>
   );
 }
 
 /**
- * A form window over the settings page, in the same frame as the app dialog. Escape or the close button cancels.
+ * A form window over 환경설정 (or any page), in the same frame as the app dialog. Escape or the close button cancels.
  * It sits below the dialog layer, so close it before showing a notice.
  */
 export function Modal({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
   return (
-      <ModalFrame aria-label={title} onDismiss={onClose} className="space-y-4">
-        <div className="flex items-center justify-between gap-4">
-          <h2 className="text-lg font-extrabold text-heading">{title}</h2>
-          <button type="button" onClick={onClose} aria-label="닫기"
-            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-muted transition hover:bg-nav-active hover:text-heading">
-            <X size={20} />
-          </button>
-        </div>
-        {children}
-      </ModalFrame>
+    <ModalFrame aria-label={title} onDismiss={onClose}>
+      <header className="modal-head">
+        <h2>{title}</h2>
+        <button type="button" onClick={onClose} aria-label="닫기" className="ui-btn is-ghost is-icon"><X size={18} /></button>
+      </header>
+      <div className="modal-body space-y-4 pb-5">{children}</div>
+    </ModalFrame>
   );
 }
 
@@ -47,24 +51,21 @@ export function Field({ label, htmlFor, children }: { label: string; htmlFor?: s
   return (
     <div className="space-y-1.5">
       {htmlFor
-        ? <label htmlFor={htmlFor} className="block text-xs font-semibold text-muted">{label}</label>
-        : <p className="text-xs font-semibold text-muted">{label}</p>}
+        ? <label htmlFor={htmlFor} className="block text-[13px] font-bold text-heading">{label}</label>
+        : <p className="text-[13px] font-bold text-heading">{label}</p>}
       {children}
     </div>
   );
 }
 
-/** Same look as the period and calendar switches on the statistics and history screens, stretched to the card width. */
+/** Same look as the period and calendar switches on the statistics and history screens. */
 export function Segmented<T extends string>({ label, options, value, onChange }: {
   label: string; options: readonly { id: T; name: string }[]; value: T; onChange: (value: T) => void;
 }) {
   return (
-    <div role="group" aria-label={label} className="grid auto-cols-fr grid-flow-col rounded-xl bg-track p-1">
+    <div role="group" aria-label={label} className="ui-seg">
       {options.map(option => (
-        <button key={option.id} type="button" aria-pressed={value === option.id} onClick={() => onChange(option.id)}
-          className={`rounded-lg py-1.5 text-sm font-semibold transition ${value === option.id ? 'bg-surface text-heading shadow-sm' : 'text-muted hover:text-heading'}`}>
-          {option.name}
-        </button>
+        <button key={option.id} type="button" aria-pressed={value === option.id} onClick={() => onChange(option.id)}>{option.name}</button>
       ))}
     </div>
   );
@@ -73,8 +74,8 @@ export function Segmented<T extends string>({ label, options, value, onChange }:
 export function Switch({ label, checked, onChange }: { label: string; checked: boolean; onChange: (checked: boolean) => void }) {
   return (
     <button type="button" role="switch" aria-checked={checked} aria-label={label} onClick={() => onChange(!checked)}
-      className={`flex h-7 w-12 shrink-0 items-center rounded-full p-0.5 transition-colors ${checked ? 'bg-primary' : 'bg-border-strong'}`}>
-      <span aria-hidden="true" className={`h-6 w-6 rounded-full bg-[#fff] shadow transition-transform ${checked ? 'translate-x-5' : ''}`} />
+      className={`flex h-6 w-11 shrink-0 cursor-pointer items-center rounded-full p-0.5 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-secondary ${checked ? 'bg-primary' : 'bg-border-strong'}`}>
+      <span aria-hidden="true" className={`h-5 w-5 rounded-full bg-[#fff] shadow transition-transform ${checked ? 'translate-x-5' : ''}`} />
     </button>
   );
 }
@@ -85,14 +86,14 @@ export function Stepper({ label, value, steps, unit, onChange }: {
 }) {
   const lower = steps.filter(step => step < value).at(-1);
   const higher = steps.find(step => step > value);
-  const button = 'flex h-full w-8 items-center justify-center text-muted transition hover:text-heading disabled:cursor-default disabled:opacity-30';
+  const button = 'flex h-full w-8 cursor-pointer items-center justify-center text-muted transition hover:text-heading disabled:cursor-default disabled:opacity-30';
   return (
-    <div role="group" aria-label={label} className="inline-flex h-9 shrink-0 items-center rounded-xl border border-border bg-surface-muted">
+    <div role="group" aria-label={label} className="inline-flex h-8 shrink-0 items-center rounded-md border border-border-strong bg-surface">
       <button type="button" aria-label={`${label} 낮추기`} disabled={lower === undefined} onClick={() => { if (lower !== undefined) onChange(lower); }}
-        className={`${button} rounded-l-xl`}><Minus size={14} /></button>
+        className={`${button} rounded-l-md`}><Minus size={14} /></button>
       <output aria-live="polite" className="min-w-11 text-center text-sm font-bold tabular-nums text-heading">{value}{unit}</output>
       <button type="button" aria-label={`${label} 높이기`} disabled={higher === undefined} onClick={() => { if (higher !== undefined) onChange(higher); }}
-        className={`${button} rounded-r-xl`}><Plus size={14} /></button>
+        className={`${button} rounded-r-md`}><Plus size={14} /></button>
     </div>
   );
 }

@@ -1,79 +1,121 @@
-/* Shared palette: prefer semantic classes (bg-surface, text-heading, border-border)
+/* Shared palette (Slack layout, 2026-12-01): prefer semantic classes (bg-surface, text-heading, border-border)
    in common components so theme changes have one source of truth. */
 @theme {
   --color-brand: #26c281;
-  --color-primary: #58cc02;
-  --color-primary-hover: #46a302;
-  --color-primary-border: #46a302;
-  --color-secondary: #1cb0f6;
-  --color-secondary-border: #1899d6;
-  --color-secondary-text: var(--color-button-secondary);
-  --color-danger: #ff4b4b;
-  --color-danger-border: #ea2b2b;
-  --color-warning: #ffc800;
-  --color-warning-border: #c69b00;
-  --color-warning-foreground: #1d2433;
-  --color-button-primary: #2d7404;
-  --color-button-secondary: #17649e;
-  --color-button-danger: #b4232a;
+  /* Accent: buttons that do the main thing, switches, selected tabs. */
+  --color-primary: #0b7a57;
+  --color-primary-hover: #096a4b;
+  --color-primary-border: #096a4b;
+  --color-on-primary: #ffffff;
+  /* Links and focus rings. */
+  --color-secondary: #1264a3;
+  --color-secondary-border: #0f568c;
+  --color-secondary-text: #1264a3;
+  --color-danger: #e01e5a;
+  --color-danger-border: #c0174b;
+  --color-danger-text: #c0174b;
+  --color-warning: #ecb22e;
+  --color-warning-border: #b7861a;
+  --color-warning-foreground: #1d1c1d;
+  --color-button-primary: #0b7a57;
+  --color-button-secondary: #1264a3;
+  --color-button-danger: #e01e5a;
   --color-surface: #ffffff;
-  --color-surface-muted: #f9fafb;
-  --color-background: #f3f5f8;
-  --color-border: #e3e7ee;
-  --color-border-strong: #d1d5db;
-  --color-heading: #1d2433;
-  --color-muted: #6b7280;
-  --color-text: #3c3c3c;
-  --color-text-light: #777777;
+  --color-surface-muted: #f8f8f8;
+  --color-surface-strong: #f1f1f1;
+  --color-background: #ffffff;
+  --color-border: #e2e2e2;
+  --color-border-strong: #c9c9c9;
+  --color-heading: #1d1c1d;
+  --color-muted: #616061;
+  --color-text: #1d1c1d;
+  --color-text-light: #8f8e8f;
 
-  /* Data-widget dashboard: mode colors, their soft icon backgrounds, ring/grid track, active nav. */
-  --color-mode-upper: #58cc02;
-  --color-mode-shoulder: #f5b700;
-  --color-mode-keyboard: #1cb0f6;
-  --color-mode-eye: #ff4b4b;
-  --color-mode-upper-soft: #eaf8dc;
-  --color-mode-shoulder-soft: #fff4cc;
-  --color-mode-keyboard-soft: #e1f4fe;
-  --color-mode-eye-soft: #ffe3e3;
-  /* Blink rate inside 상체 (통계·학습이력 2026-11-28): not a score, so neither a score colour nor the red of 기준 이탈. */
+  /* Mode colours (Slack palette). Blink rate is a count, not a score: its own purple (2026-11-28). */
+  --color-mode-upper: #2eb67d;
+  --color-mode-shoulder: #ecb22e;
+  --color-mode-keyboard: #36c5f0;
+  --color-mode-eye: #e01e5a;
   --color-mode-blink: #8b7cf6;
-  --color-track: #eef0f3;
-  --color-nav-active: #eef1f6;
+  --color-mode-upper-soft: #dff3e9;
+  --color-mode-shoulder-soft: #fcf1d6;
+  --color-mode-keyboard-soft: #e3f6fd;
+  --color-mode-eye-soft: #fce4ec;
+  --color-mode-blink-soft: #eeebfe;
+  --color-track: #ececec;
+  /* Hover and pressed rows on light surfaces. */
+  --color-nav-active: #f1f1f1;
+  /* A running measurement. */
+  --color-live: #2eb67d;
 
-  /* Calm session buttons (home 시안 27): tinted start/resume and a red-text stop instead of solid fills. */
-  --color-primary-soft: #eaf8dc;
-  --color-primary-soft-text: #2f6b06;
-  --color-primary-soft-border: #9fd26c;
-  --color-danger-text: #c62828;
+  /* Calm session buttons: tinted start/resume and a red-text stop instead of solid fills. */
+  --color-primary-soft: #e3f3ec;
+  --color-primary-soft-text: #0a5c41;
+  --color-primary-soft-border: #a3d4bf;
+
+  /* Dark sidebar, title bar and mini bar: the same deep green in both themes. */
+  --color-sidebar: #133a31;
+  --color-sidebar-deep: #0d2b24;
+  --color-sidebar-ink: rgb(255 255 255 / 0.84);
+  --color-sidebar-muted: rgb(255 255 255 / 0.62);
+  --color-sidebar-hover: rgb(255 255 255 / 0.08);
+  --color-sidebar-active: #1e7d62;
+  --color-sidebar-line: rgb(255 255 255 / 0.11);
+  --color-titlebar: #0d2b24;
+  --color-titlebar-ink: rgb(255 255 255 / 0.78);
 
   /* Scrollbar bar (index.css). */
-  --color-scrollbar: #c4c9d1;
-  --color-scrollbar-hover: #a5acb7;
-  --color-scrollbar-button-hover: #e3e7ee;
+  --color-scrollbar: #c9c9c9;
+  --color-scrollbar-hover: #a3a3a3;
+  --color-scrollbar-button-hover: #ececec;
 }
 
 .dark-theme {
-  --color-secondary-text: var(--color-secondary);
-  --color-surface: #171b23;
-  --color-surface-muted: #111827;
-  --color-background: #0f1218;
-  --color-border: #252b36;
-  --color-border-strong: #4b5563;
-  --color-heading: #e6e9ef;
-  --color-muted: #9ca3af;
-  --color-text: #e5e7eb;
-  --color-text-light: #9ca3af;
-  --color-mode-upper-soft: #1f3313;
-  --color-mode-shoulder-soft: #3a2f0a;
-  --color-mode-keyboard-soft: #0f2c3d;
-  --color-mode-eye-soft: #3d1a1c;
-  --color-track: #252b36;
-  --color-nav-active: #222835;
-  --color-primary-soft: #203a12;
-  --color-primary-soft-text: #c8f0a4;
-  --color-primary-soft-border: #3f6e22;
-  --color-danger-text: #ff8a8a;
-  --color-scrollbar: #3b4250;
-  --color-scrollbar-hover: #556070;
-  --color-scrollbar-button-hover: #252b36;
+  --color-primary: #2fb486;
+  --color-primary-hover: #44c497;
+  --color-primary-border: #2a9a73;
+  --color-on-primary: #04241a;
+  --color-secondary: #59a9e6;
+  --color-secondary-border: #4a95cf;
+  --color-secondary-text: #59a9e6;
+  --color-danger: #f04f7d;
+  --color-danger-border: #d63a67;
+  --color-danger-text: #ff7aa0;
+  --color-warning: #f2c14a;
+  --color-warning-border: #c99a2a;
+  --color-button-primary: #2fb486;
+  --color-button-danger: #f04f7d;
+  --color-surface: #1a1d21;
+  --color-surface-muted: #222529;
+  --color-surface-strong: #2b2e33;
+  --color-background: #1a1d21;
+  --color-border: #35373b;
+  --color-border-strong: #4a4d52;
+  --color-heading: #e1e2e3;
+  --color-muted: #a0a1a3;
+  --color-text: #d1d2d3;
+  --color-text-light: #7c7d80;
+  --color-mode-upper: #3cc98c;
+  --color-mode-shoulder: #f2c14a;
+  --color-mode-keyboard: #4fcef3;
+  --color-mode-eye: #f0507d;
+  --color-mode-blink: #a397f8;
+  --color-mode-upper-soft: #183b2e;
+  --color-mode-shoulder-soft: #3a3013;
+  --color-mode-keyboard-soft: #12313c;
+  --color-mode-eye-soft: #3d1a26;
+  --color-mode-blink-soft: #2a2550;
+  --color-track: #34373c;
+  --color-nav-active: #2b2e33;
+  --color-live: #3cc98c;
+  --color-primary-soft: #173a2f;
+  --color-primary-soft-text: #a3e9cc;
+  --color-primary-soft-border: #2a6551;
+  --color-sidebar: #0f2420;
+  --color-sidebar-deep: #0a1916;
+  --color-sidebar-active: #1d6b54;
+  --color-titlebar: #0a1916;
+  --color-scrollbar: #4a4d52;
+  --color-scrollbar-hover: #64676c;
+  --color-scrollbar-button-hover: #2b2e33;
 }

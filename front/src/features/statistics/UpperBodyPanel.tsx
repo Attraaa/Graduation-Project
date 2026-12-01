@@ -20,7 +20,7 @@ const READ_LINE_PX = 120;
 function SectionHeading({ id, name, dot, note }: { id: SectionId; name: string; dot: string | null; note: string }) {
   return (
     <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-1">
-      <h2 id={`${sectionId(id)}-title`} className="flex items-center gap-2 text-xl font-extrabold text-heading">
+      <h2 id={`${sectionId(id)}-title`} className="flex items-center gap-2 text-[17px] font-extrabold text-heading">
         {dot && <span aria-hidden="true" className={`h-2.5 w-2.5 rounded-full ${dot}`} />}{name}
       </h2>
       <p className="text-sm text-muted">{note}</p>
@@ -41,11 +41,11 @@ const value = (text: string, unit: string) => (text === '—' ? text : `${text}$
  * the top repeats the main numbers and jumps to the 자세, 눈 and 측정 품질·기록 sections below. Each section waits for and
  * retries its own source, so a failed eye request never hides the posture numbers.
  */
-export default function UpperBodyPanel({ summary, periodDays, status, retry, focusEye = false, today, detail, onSelectDate, onOpenHistory }: {
+export default function UpperBodyPanel({ summary, periodDays, status, retry, focusEye = false, today, detail, onSelectDate, selectedDate, onOpenHistory }: {
   summary: StatisticsSummary; periodDays: PeriodDays;
   status: { posture: SourceStatus; eye: SourceStatus }; retry: { posture: () => void; eye: () => void };
   focusEye?: boolean; today: string;
-  detail: (date: string) => ReactNode; onSelectDate: (date: string) => void; onOpenHistory: () => void;
+  detail: (date: string) => ReactNode; onSelectDate: (date: string, open?: boolean) => void; selectedDate?: string; onOpenHistory: () => void;
 }) {
   const { upper, eye } = summary;
   const root = useRef<HTMLDivElement>(null);
@@ -53,7 +53,8 @@ export default function UpperBodyPanel({ summary, periodDays, status, retry, foc
   const postureReady = status.posture === 'ready';
 
   useEffect(() => {
-    const main = root.current?.closest('main');
+    // The page body scrolls (components/layout/Page.tsx), not the window.
+    const main = root.current?.closest<HTMLElement>('[data-scroll-root]');
     if (!main) return;
     const update = () => {
       const line = main.getBoundingClientRect().top + READ_LINE_PX;
@@ -79,22 +80,22 @@ export default function UpperBodyPanel({ summary, periodDays, status, retry, foc
     document.getElementById(sectionId(id))?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   };
   const anyPresent = upper.present || eye.present;
-  const shared = { periodDays, today, detail, onSelectDate };
+  const shared = { periodDays, today, detail, onSelectDate, selectedDate };
 
   return (
-    <div ref={root} className="space-y-6">
-      <div className="sticky top-0 z-10 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-border bg-surface px-4 py-3 shadow-sm">
+    <div ref={root} className="space-y-5">
+      <div className="sticky top-0 z-10 flex flex-wrap items-center justify-between gap-x-3 gap-y-2 rounded-[10px] border border-border bg-surface px-3.5 py-2.5 shadow-sm">
         <p className="flex flex-wrap items-baseline gap-x-4 gap-y-1 text-sm text-muted">
-          <span>측정 <b className="text-lg font-black text-heading">{anyPresent ? minutesText(Math.max(upper.runMs, eye.runMs)) : '—'}</b></span>
-          <span>목 <b className="text-lg font-black text-heading">{value(scoreText(upper.turtle.current), '점')}</b></span>
-          <span>좌우 균형 <b className="text-lg font-black text-heading">{value(scoreText(upper.balance.current), '점')}</b></span>
-          <span>깜빡임 <b className="text-lg font-black text-heading">{eye.rate === null ? '—' : `${Math.round(eye.rate)}회/분`}</b></span>
+          <span>측정 <b className="text-[17px] font-extrabold text-heading">{anyPresent ? minutesText(Math.max(upper.runMs, eye.runMs)) : '—'}</b></span>
+          <span>목 <b className="text-[17px] font-extrabold text-heading">{value(scoreText(upper.turtle.current), '점')}</b></span>
+          <span>좌우 균형 <b className="text-[17px] font-extrabold text-heading">{value(scoreText(upper.balance.current), '점')}</b></span>
+          <span>깜빡임 <b className="text-[17px] font-extrabold text-heading">{eye.rate === null ? '—' : `${Math.round(eye.rate)}회/분`}</b></span>
         </p>
         <nav aria-label="상체 통계 바로가기" className="flex flex-wrap gap-1.5">
           {SECTIONS.map(section => (
             <button key={section.id} type="button" aria-controls={sectionId(section.id)} aria-current={active === section.id ? 'true' : undefined}
               onClick={() => jump(section.id)}
-              className={`flex min-h-9 items-center gap-1.5 rounded-full px-3.5 text-sm font-bold ${active === section.id ? 'bg-heading text-surface' : 'border border-border bg-surface text-heading hover:bg-nav-active'}`}>
+              className={`ui-btn is-sm ${active === section.id ? 'border-primary bg-primary-soft text-primary-soft-text' : ''}`}>
               {section.dot && <span aria-hidden="true" className={`h-2 w-2 rounded-full ${section.dot}`} />}{section.name}
             </button>
           ))}
@@ -117,7 +118,7 @@ export default function UpperBodyPanel({ summary, periodDays, status, retry, foc
 
       <section id={sectionId('quality')} aria-labelledby={`${sectionId('quality')}-title`} className="scroll-mt-24 space-y-3">
         <SectionHeading id="quality" name="측정 품질·기록" dot={null} note="자세와 눈이 제대로 보였던 시간, 측정 횟수" />
-        <div className="grid gap-4 md:grid-cols-3">
+        <div className="grid gap-3 @2xl:grid-cols-3">
           <section aria-label="자세 제대로 측정" className={CARD}>
             <CardTitle title="자세 제대로 측정" />
             <SourceBody status={status.posture} onRetry={retry.posture} message="자세 기록을 불러오지 못했어요">

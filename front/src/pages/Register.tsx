@@ -1,10 +1,10 @@
 import React, { useRef, useState } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import Button from '../components/Button';
-import { UserPlus } from 'lucide-react';
 import { isDuplicateId, registerUser, requestEmailCode } from '../utils/authStore';
 import { useDialog } from '../components/dialog/useDialog';
 import { useSubmission } from '../hooks/useSubmission';
+import AuthFrame, { CodeInput } from '../features/auth/AuthFrame';
 
 const Register = () => {
   const navigate = useNavigate();
@@ -91,117 +91,34 @@ const Register = () => {
   };
 
   return (
-    <div className="flex min-h-screen w-screen items-center justify-center bg-white md:bg-[#f7f7f7]">
-      <div className="w-full max-w-md p-8 md:card-duo">
-        <div className="mb-8 flex flex-col items-center justify-center space-y-4">
-          <div className="flex h-20 w-20 items-center justify-center rounded-3xl bg-[#1cb0f6] shadow-sm">
-            <UserPlus size={40} className="text-white" />
+    <AuthFrame title="회원가입" sub="Moti와 함께 건강한 습관을 만들어보세요!"
+      foot={<Link to="/login" className="ui-link">이미 계정이 있으신가요? 로그인</Link>}>
+      <form onSubmit={handleRegister} className="auth-form">
+        <label className="auth-field"><span>닉네임</span><input type="text" name="nickname" autoComplete="nickname" className="ui-input"
+          value={formData.nickname} onChange={handleChange} required /></label>
+        <label className="auth-field"><span>아이디</span><input type="text" name="userId" autoComplete="username"
+          aria-describedby={idMessage ? 'register-id-status' : undefined} className="ui-input" value={formData.userId} onChange={handleChange} required /></label>
+        {idMessage && <p id="register-id-status" role="status" className={`auth-msg ${idMessage.includes('가능') ? 'is-ok' : 'is-error'}`}>{idMessage}</p>}
+        <div className="auth-field">
+          <label htmlFor="register-email">이메일</label>
+          <div className="auth-row">
+            <input type="email" name="email" id="register-email" aria-describedby={emailNotice ? 'register-email-status register-email-help' : 'register-email-help'}
+              autoComplete="email" className="ui-input" value={formData.email} onChange={handleChange} required />
+            <button type="button" onClick={() => void sendCode()} disabled={sending} className="ui-btn">
+              {sending ? '보내는 중…' : codeSent ? '다시 받기' : '인증 코드 받기'}
+            </button>
           </div>
-          <h1 className="text-center text-3xl font-black text-[#1cb0f6]">회원가입</h1>
-          <p className="text-center text-gray-500 font-bold">
-            Moti와 함께 건강한 습관을 만들어보세요!
-          </p>
         </div>
-
-        <form onSubmit={handleRegister} className="space-y-4">
-          <label className="block space-y-1 text-sm font-semibold text-heading"><span>닉네임</span><input
-            type="text"
-            name="nickname"
-            autoComplete="nickname"
-            className="w-full rounded-2xl border-2 border-gray-200 bg-gray-50 px-4 py-4 font-bold text-gray-700 outline-none transition focus:border-[#1cb0f6] focus:bg-white"
-            value={formData.nickname}
-            onChange={handleChange}
-            required
-          /></label>
-          <div>
-            <label className="block space-y-1 text-sm font-semibold text-heading"><span>아이디</span><input
-              type="text"
-              name="userId"
-              autoComplete="username" aria-describedby={idMessage ? 'register-id-status' : undefined}
-              className="w-full rounded-2xl border-2 border-gray-200 bg-gray-50 px-4 py-4 font-bold text-gray-700 outline-none transition focus:border-[#1cb0f6] focus:bg-white"
-              value={formData.userId}
-              onChange={handleChange}
-              required
-            /></label>
-            {idMessage && (
-              <p id="register-id-status" role="status" className={`mt-2 text-sm font-bold ${idMessage.includes('가능') ? 'text-primary-soft-text' : 'text-danger-text'}`}>
-                {idMessage}
-              </p>
-            )}
-          </div>
-          <div>
-            <label htmlFor="register-email" className="mb-1 block text-sm font-semibold text-heading">이메일</label>
-            <div className="flex gap-2">
-              <input
-                type="email"
-                name="email"
-                id="register-email" aria-describedby={emailNotice ? 'register-email-status register-email-help' : 'register-email-help'}
-                autoComplete="email"
-                className="min-w-0 flex-1 rounded-2xl border-2 border-gray-200 bg-gray-50 px-4 py-4 font-bold text-gray-700 outline-none transition focus:border-[#1cb0f6] focus:bg-white"
-                value={formData.email}
-                onChange={handleChange}
-                required
-              />
-              <button
-                type="button"
-                onClick={() => void sendCode()}
-                disabled={sending}
-                className="shrink-0 rounded-2xl border-2 border-gray-200 bg-white px-4 font-bold text-gray-600 transition hover:border-[#1cb0f6] hover:text-[#1cb0f6] disabled:opacity-50"
-              >
-                {sending ? '보내는 중…' : codeSent ? '다시 받기' : '인증 코드 받기'}
-              </button>
-            </div>
-            {emailNotice && (
-              <p id="register-email-status" role="status" className={`mt-2 text-sm font-bold ${emailNotice.ok ? 'text-muted' : 'text-danger-text'}`}>{emailNotice.text}</p>
-            )}
-            {codeSent && (
-              <label className="mt-3 block space-y-1 text-sm font-semibold text-heading"><span>인증 코드 6자리</span><input
-                type="text"
-                name="code"
-                inputMode="numeric"
-                autoComplete="one-time-code"
-                maxLength={6}
-                className="w-full rounded-2xl border-2 border-gray-200 bg-gray-50 px-4 py-4 font-bold text-gray-700 outline-none transition focus:border-[#1cb0f6] focus:bg-white"
-                value={formData.code}
-                onChange={handleChange}
-                required
-              /></label>
-            )}
-            <p id="register-email-help" className="mt-2 text-sm font-bold text-muted">아이디를 찾거나 비밀번호를 재설정할 때 이 이메일로 보내 드려요.</p>
-          </div>
-          <label className="block space-y-1 text-sm font-semibold text-heading"><span>비밀번호</span><input
-            type="password"
-            name="password"
-            autoComplete="new-password"
-            className="w-full rounded-2xl border-2 border-gray-200 bg-gray-50 px-4 py-4 font-bold text-gray-700 outline-none transition focus:border-[#1cb0f6] focus:bg-white"
-            value={formData.password}
-            onChange={handleChange}
-            required
-          /></label>
-          <label className="block space-y-1 text-sm font-semibold text-heading"><span>비밀번호 확인</span><input
-            type="password"
-            name="confirmPassword"
-            autoComplete="new-password"
-            className="w-full rounded-2xl border-2 border-gray-200 bg-gray-50 px-4 py-4 font-bold text-gray-700 outline-none transition focus:border-[#1cb0f6] focus:bg-white"
-            value={formData.confirmPassword}
-            onChange={handleChange}
-            required
-          /></label>
-
-          <div className="space-y-3 pt-6">
-            <Button type="submit" variant="secondary" fullWidth disabled={busy}>
-              가입하기
-            </Button>
-            
-            <Link to="/login" className="block text-center mt-4">
-              <span className="text-gray-600 font-bold hover:text-gray-700 transition">
-                이미 계정이 있으신가요? 로그인
-              </span>
-            </Link>
-          </div>
-        </form>
-      </div>
-    </div>
+        {emailNotice && <p id="register-email-status" role="status" className={`auth-msg ${emailNotice.ok ? 'text-muted' : 'is-error'}`}>{emailNotice.text}</p>}
+        {codeSent && <CodeInput label="인증 코드 6자리" value={formData.code} onChange={code => setFormData(current => ({ ...current, code }))} />}
+        <p id="register-email-help" className="auth-note">아이디를 찾거나 비밀번호를 재설정할 때 이 이메일로 보내 드려요.</p>
+        <label className="auth-field"><span>비밀번호</span><input type="password" name="password" autoComplete="new-password" className="ui-input"
+          value={formData.password} onChange={handleChange} required /></label>
+        <label className="auth-field"><span>비밀번호 확인</span><input type="password" name="confirmPassword" autoComplete="new-password" className="ui-input"
+          value={formData.confirmPassword} onChange={handleChange} required /></label>
+        <Button type="submit" variant="primary" size="big" fullWidth disabled={busy} className="mt-2">가입하기</Button>
+      </form>
+    </AuthFrame>
   );
 };
 

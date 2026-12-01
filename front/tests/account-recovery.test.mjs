@@ -17,7 +17,7 @@ const bundle = await build({ stdin: { contents: [
   "export { initializeDesktopSession, readSession, clearSession } from './src/utils/apiClient.ts';",
 ].join('\n'), resolveDir: process.cwd() },
   bundle: true, write: false, logLevel: 'error', platform: 'node', format: 'cjs', jsx: 'automatic', external: ['react', 'react-dom'],
-  loader: { '.svg': 'dataurl' } });
+  loader: { '.svg': 'dataurl', '.css': 'empty' } });
 const compiled = { exports: {} };
 new Function('module', 'exports', 'require', bundle.outputFiles[0].text)(compiled, compiled.exports, createRequire(import.meta.url));
 const app = compiled.exports;

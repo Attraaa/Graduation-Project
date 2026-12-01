@@ -20,9 +20,9 @@ const LINES = [
  * date and by hour) beside the hours with the most deviations. Measurement quality and records sit in the shared
  * section at the end of the tab (`UpperBodyPanel`).
  */
-export default function UpperPanel({ upper, days, periodDays, floor, today, detail, onSelectDate }: {
+export default function UpperPanel({ upper, days, periodDays, floor, today, detail, onSelectDate, selectedDate }: {
   upper: UpperPeriod; days: DashboardDay[]; periodDays: PeriodDays; floor: number; today: string;
-  detail: (date: string) => ReactNode; onSelectDate: (date: string) => void;
+  detail: (date: string) => ReactNode; onSelectDate: (date: string, open?: boolean) => void; selectedDate?: string;
 }) {
   const empty = !upper.present;
   const dayView = periodDays === 1;
@@ -35,8 +35,8 @@ export default function UpperPanel({ upper, days, periodDays, floor, today, deta
     </section>
   );
   return (
-    <div className="space-y-4">
-      <div className="grid grid-cols-2 gap-4 xl:grid-cols-4">
+    <div className="space-y-3">
+      <div className="grid grid-cols-2 gap-3 @3xl:grid-cols-4">
         <StatTile label="목 평균 점수" value={scoreText(upper.turtle.current)} unit="점" chip={changeChip(upper.turtle, periodDays)} />
         <StatTile label="좌우 균형 평균 점수" value={scoreText(upper.balance.current)} unit="점" chip={changeChip(upper.balance, periodDays)} />
         <StatTile label="기준에서 벗어남" value={empty ? '—' : String(upper.deviations)} unit="회"
@@ -44,8 +44,8 @@ export default function UpperPanel({ upper, days, periodDays, floor, today, deta
         <StatTile label="측정 시간" value={empty ? '—' : minutesText(upper.runMs)} detail={empty ? undefined : `${upper.sessions}회 측정`} />
       </div>
       {dayView ? (
-        <div className="grid gap-4 lg:grid-cols-3">
-          <section aria-label="시간대별 평균 점수" className={`${CARD} space-y-3 lg:col-span-2`}>
+        <div className="grid gap-3 @3xl:grid-cols-3">
+          <section aria-label="시간대별 평균 점수" className={`${CARD} space-y-3 @3xl:col-span-2`}>
             <ChartHeader title="시간대별 평균 점수" legend={LINES} />
             {upper.hourly.some(hour => hour.turtle !== null || hour.balance !== null)
               ? <HourlyChart expanded label="시간대별 목·좌우 균형 점수" data={fullDayHours(upper.hourly)} lines={LINES} domain={[0, 100]} unit="점" />
@@ -59,11 +59,11 @@ export default function UpperPanel({ upper, days, periodDays, floor, today, deta
             <ChartHeader title="날짜별 점수" legend={LINES} />
             {empty ? <EmptyChart /> : (
               <DailyChart label="날짜별 목·좌우 균형 점수" lines={LINES} today={today} domain={[floor, 100]} ticks={ticks} unit="점"
-                faded={faded} detail={detail} onSelectDate={onSelectDate}
+                faded={faded} detail={detail} onSelectDate={onSelectDate} selectedDate={selectedDate}
                 data={days.map(day => ({ date: day.date, turtle: day.upper.turtle, balance: day.upper.balance }))} />
             )}
           </section>
-          <div className="grid gap-4 lg:grid-cols-2">
+          <div className="grid gap-3 @2xl:grid-cols-2">
             <section aria-label="시간대별 평균 점수" className={CARD}>
               <CardTitle title="시간대별 평균 점수" />
               {empty ? <Waiting /> : (

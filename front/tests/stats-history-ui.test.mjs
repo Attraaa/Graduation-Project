@@ -10,16 +10,17 @@ import { CURRENT_POLICIES } from '../src/features/history/currentPolicies.ts';
 import { eyeMinutes } from '../src/features/history/detail.ts';
 import { buildStatistics } from '../src/features/statistics/period.ts';
 
-async function load(entry) {
+async function loadAll(entry) {
   const bundle = await build({ entryPoints: [entry], bundle: true, write: false, loader: { '.css': 'empty' },
     platform: 'node', format: 'cjs', jsx: 'automatic', external: ['react', 'react-dom', 'react-router-dom'] });
   const compiled = { exports: {} };
   new Function('module', 'exports', 'require', bundle.outputFiles[0].text)(compiled, compiled.exports, createRequire(import.meta.url));
-  return compiled.exports.default;
+  return compiled.exports;
 }
+const load = async entry => (await loadAll(entry)).default;
 const StatTile = await load('src/features/statistics/StatTile.tsx');
 const KeyboardStatistics = await load('src/features/keyboard/KeyboardStatistics.tsx');
-const DayRecords = await load('src/features/history/DayRecords.tsx');
+const { RecordDay } = await loadAll('src/features/history/RecordFeed.tsx');
 const EmptyDay = await load('src/features/history/EmptyDay.tsx');
 const RecordDetail = await load('src/features/history/RecordDetail.tsx');
 const KeyboardKeyExploration = await load('src/features/keyboard/KeyboardKeyExploration.tsx');
@@ -82,21 +83,23 @@ const posture = (over = {}) => ({ id: 's1:turtle', owner: '7', mode: 'turtle',
   longestContinuousMs: 0, status: 'finished',
   runMs: 18 * 60_000, validMs: 18 * 60_000, scoreTimeSum: 18 * 60_000 * 70, deviationMs: 0, deviationEpisodeCount: 1, ...over });
 
-test('record rows repeat the main numbers under the time and leave record status to the detail panel', () => {
+test('record rows (Slack messages) repeat the main numbers and length under the time and leave record status to the detail pane', () => {
   const old = posture({ id: 'old:turtle', scorePolicyVersion: 'reference-similarity-turtle-v1', status: 'interrupted',
     startedAt: Date.parse('2026-10-02T00:00:00Z'), updatedAt: Date.parse('2026-10-02T00:05:00Z'),
     runMs: 5 * 60_000, validMs: 5 * 60_000, scoreTimeSum: 5 * 60_000 * 60 });
   const balance = posture({ id: 's1:balance', mode: 'balance', scorePolicyVersion: CURRENT_POLICIES.balance, scoreTimeSum: 18 * 60_000 * 86 });
   const entries = entriesByDate([posture(), balance, old], [keyboardStored()], ['2026-10-02']).get('2026-10-02');
-  const out = html(DayRecords, { date: '2026-10-02', entries, selectedKey: 'upper:s1', onSelect: () => {} });
-  assert.match(out, /10월 2일 \(금\) 기록/);
-  assert.match(out, /3회</);
+  const out = html(RecordDay, { date: '2026-10-02', today: '2026-10-07', entries, selectedKey: 'upper:s1', onSelect: () => {} });
+  // Slack layout (2026-12-01): the day's line names the date; each row is a message with the mode as the sender.
+  assert.match(out, /aria-label="10월 2일 금요일 기록 3회"/);
+  assert.match(out, /<span>10월 2일 금요일<\/span>/);
   assert.match(out, /상체<\/b><span[^>]*>10:05 – 10:23</);
-  // 시안 H01 (2026-11-28): one short line of numbers per row; a part without records shows "—".
-  assert.match(out, />목 70 · 균형 86</);
-  assert.match(out, />목 60 · 균형 —</);
-  assert.match(out, />훈련 점수 94 · 판정 가능 100%</);
-  assert.doesNotMatch(out, /\(18분\)|중단됨|이전 기준|안구/);
+  assert.match(out, /aria-pressed="true"[^>]*>[^]*?>상체</);
+  // 시안 H01 (2026-11-28): one short line of numbers per row; a part without records shows "—". The length follows.
+  assert.match(out, />목 70 · 균형 86 · 18분</);
+  assert.match(out, />목 60 · 균형 — · 5분</);
+  assert.match(out, />훈련 점수 94 · 판정 가능 100% · 20분</);
+  assert.doesNotMatch(out, /\(18분\)|중단됨|이전 기준|안구|기록 중/);
   const detail = html(RecordDetail, { entry: entries.find(entry => entry.interrupted), query: {} });
   assert.match(detail, /중단됨 · 이전 기준/);
 });
@@ -115,7 +118,8 @@ test('record detail: a camera run shows 자세 and 눈 numbers in two rows witho
   const numbers = out => [...out.matchAll(/<p class="truncate[^"]*" title="([^"]+)">[^<]+<\/p><p[^>]*>([^<]+)/g)].map(match => `${match[1]} ${match[2]}`);
   // User request 2026-11-25: values were all in boxes. 2026-11-28: one camera run, so 자세 and 눈 sit together.
   const upper = detail(`camera:${run}`);
-  assert.match(upper, /상체 · 10:05 – 10:23/);
+  // The pane header (학습이력) names the mode and time; the detail starts with the length.
+  assert.match(upper, /<p class="text-xs text-muted">18분<\/p>/);
   assert.deepEqual(numbers(upper), ['목 70', '좌우 균형 86', '기준에서 벗어남 2', '제대로 측정 100',
     '깜빡임 빈도 14', '깜빡임 126', '깜빡임 안내 2', '유효 관찰 9분']);
   assert.match(upper, /<\/span>자세<\/p>.*<\/span>눈<\/p>/);

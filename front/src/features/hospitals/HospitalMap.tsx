@@ -31,5 +31,5 @@ export default function HospitalMap({ result, selected, onSelect }: {
     {KEY ? '지도를 불러오지 못해 목록으로 보여 드려요.' : '지도 키가 설정되지 않아 목록으로 보여 드려요.'}
   </p>;
   return <iframe ref={frame} src={frameUrl} sandbox="allow-scripts" title="병원 위치 지도" onLoad={initialize}
-    className="h-72 w-full overflow-hidden rounded-xl border border-border bg-surface-muted" />;
+    className="h-52 w-full overflow-hidden rounded-lg border border-border bg-surface-muted" />;
 }

@@ -7,15 +7,16 @@ import { ChartHeader } from '../statistics/parts';
 import { entryMs } from './calendar';
 import type { HistoryEntry } from './calendar';
 import { detailStats, upperMinutes } from './detail';
-import { MINUTE_LINES, MODE_NAME } from './labels';
+import { MINUTE_LINES } from './labels';
 import MinuteChart from './MinuteChart';
 import type { LoadedDetail } from './useRecordDetail';
 
 const GROUP_DOT = { 자세: 'bg-mode-upper', 눈: 'bg-mode-blink' } as const;
 
 /**
- * Right panel, the same frame for every record (시안 H01, 2026-11-28): a header, whole numbers without boxes (a 상체 row
- * in two named rows, 자세 and 눈), then one picture (상체: per-minute scores over the blink rate; keyboard: key heatmap).
+ * The right pane of 학습이력, the same frame for every record (시안 H01, 2026-11-28; Slack thread pane, 2026-12-01): the
+ * record's length and state, whole numbers without boxes (a 상체 row in two named rows, 자세 and 눈), then one picture
+ * (상체: per-minute scores over the blink rate; keyboard: key heatmap). The pane header carries the mode and time.
  */
 export default function RecordDetail({ entry, query }: {
   entry: HistoryEntry; query: { data: LoadedDetail | null; loading: boolean; error: string | null; retry: () => void };
@@ -32,13 +33,8 @@ export default function RecordDetail({ entry, query }: {
     ? [...(source.records.length ? [MINUTE_LINES.turtle, MINUTE_LINES.balance] : []), ...(source.eye ? [MINUTE_LINES.rate] : [])] : [];
   const tags = [minutesText(entryMs(entry)), interrupted && '중단됨', running && '기록 중', entry.legacy && '이전 기준'];
   return (
-    <section aria-label="기록 상세" className="@container space-y-4 rounded-2xl border border-border bg-surface p-4">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="font-bold text-heading">
-          {`${MODE_NAME[entry.mode]} · ${clockText(entry.startedAt, entry.offsetMinutes)} – ${clockText(entry.endedAt, entry.offsetMinutes)}`}
-        </h2>
-        <span className="text-xs text-muted">{tags.filter(Boolean).join(' · ')}</span>
-      </div>
+    <section aria-label="기록 상세" className="@container space-y-4">
+      <p className="text-xs text-muted">{tags.filter(Boolean).join(' · ')}</p>
       {unconfirmed.length > 0 && <p className="text-xs text-muted">
         종료 미확인 · 마지막 저장 {clockText(Math.max(...unconfirmed.map(record => record.updatedAt)), entry.offsetMinutes)}
       </p>}

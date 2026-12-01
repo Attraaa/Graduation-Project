@@ -1,0 +1,75 @@
+/* Shared controls in the Slack layout (2026-12-01). Colours come from tokens.css only. */
+@layer components {
+
+.ui-btn {
+  display: inline-flex; flex: none; align-items: center; justify-content: center; gap: 6px;
+  height: var(--btn-h, 32px); padding: 0 var(--btn-px, 12px);
+  border: 1px solid var(--color-border-strong); border-radius: 6px;
+  background: var(--color-surface); color: var(--color-heading);
+  font-size: var(--btn-fs, 13px); font-weight: 700; line-height: 1; white-space: nowrap;
+  cursor: pointer; transition: background-color .12s, border-color .12s, color .12s;
+}
+.ui-btn:hover:not(:disabled) { background: var(--color-surface-strong); }
+.ui-btn:disabled { opacity: .45; cursor: default; }
+.ui-btn.is-primary { border-color: var(--color-primary); background: var(--color-primary); color: var(--color-on-primary); }
+.ui-btn.is-primary:hover:not(:disabled) { border-color: var(--color-primary-hover); background: var(--color-primary-hover); }
+.ui-btn.is-go { border-color: var(--color-primary-soft-border); background: var(--color-primary-soft); color: var(--color-primary-soft-text); }
+.ui-btn.is-go:hover:not(:disabled) { background: color-mix(in srgb, var(--color-primary-soft) 82%, var(--color-primary)); }
+.ui-btn.is-stop { color: var(--color-danger-text); }
+.ui-btn.is-danger { border-color: var(--color-danger); background: var(--color-danger); color: #fff; }
+.ui-btn.is-danger:hover:not(:disabled) { background: var(--color-danger-border); }
+.ui-btn.is-ghost { border-color: transparent; background: transparent; }
+.ui-btn.is-ghost:hover:not(:disabled), .ui-btn.is-ghost[aria-pressed="true"], .ui-btn.is-ghost[aria-expanded="true"] { background: var(--color-surface-strong); }
+.ui-btn.is-icon { width: var(--btn-h, 32px); padding: 0; }
+.ui-btn.is-sm { --btn-h: 26px; --btn-px: 9px; --btn-fs: 12px; }
+.ui-btn.is-lg { --btn-h: 36px; --btn-px: 14px; --btn-fs: 14px; }
+.ui-btn.is-big { --btn-h: 44px; --btn-px: 16px; --btn-fs: 15px; }
+.ui-btn.is-wide { width: 100%; }
+.ui-link { color: var(--color-secondary-text); font-weight: 700; cursor: pointer; }
+.ui-link:hover { text-decoration: underline; }
+
+.ui-btn:focus-visible, .ui-link:focus-visible, .ui-seg > button:focus-visible, .ui-tabs [role="tab"]:focus-visible,
+.ui-row:focus-visible, .ui-input:focus-visible { outline: 2px solid var(--color-secondary); outline-offset: 2px; }
+
+/* Two or three choices side by side (period, view). */
+.ui-seg { display: inline-flex; flex: none; gap: 2px; padding: 3px; border-radius: 8px; background: var(--color-surface-strong); }
+.ui-seg > button { padding: 4px 11px; border-radius: 6px; color: var(--color-muted); font-size: 12.5px; font-weight: 700; white-space: nowrap; cursor: pointer; }
+.ui-seg > button:hover { color: var(--color-heading); }
+.ui-seg > button[aria-pressed="true"] { background: var(--color-surface); color: var(--color-heading); box-shadow: 0 1px 2px rgb(0 0 0 / .14); }
+.dark-theme .ui-seg > button[aria-pressed="true"] { background: #45484e; }
+.ui-seg.is-wide { display: grid; grid-auto-columns: 1fr; grid-auto-flow: column; }
+
+/* Underlined tabs under a page header. */
+.ui-tabs { display: flex; flex: none; align-items: center; gap: 4px; min-width: 0; }
+.ui-tabs [role="tab"] { position: relative; display: flex; align-items: center; gap: 6px; padding: 10px 10px 9px; color: var(--color-muted); font-size: 13px; font-weight: 700; cursor: pointer; }
+.ui-tabs [role="tab"]:hover { color: var(--color-heading); }
+.ui-tabs [role="tab"][aria-selected="true"] { color: var(--color-heading); }
+.ui-tabs [role="tab"][aria-selected="true"]::after { content: ""; position: absolute; right: 6px; bottom: -1px; left: 6px; height: 2px; border-radius: 2px; background: var(--color-primary); }
+
+.ui-input {
+  width: 100%; height: var(--in-h, 36px); padding: 0 10px;
+  border: 1px solid var(--color-border-strong); border-radius: 6px;
+  background: var(--color-surface); color: var(--color-heading); font-size: 14px;
+}
+.ui-input::placeholder { color: var(--color-text-light); }
+.ui-input:focus { border-color: var(--color-secondary); outline: none; box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-secondary) 24%, transparent); }
+.ui-input[readonly] { background: var(--color-surface-muted); color: var(--color-muted); }
+select.ui-input { padding-right: 6px; }
+
+/* A bordered block on a page (charts, lists). */
+.ui-block { min-width: 0; border: 1px solid var(--color-border); border-radius: 10px; background: var(--color-surface); padding: 12px 14px; }
+
+/* "11월 28일 금요일" between days of a list. */
+.ui-divider { display: flex; align-items: center; gap: 10px; margin: 14px 0 6px; color: var(--color-heading); font-size: 12.5px; font-weight: 700; }
+.ui-divider::before, .ui-divider::after { content: ""; flex: 1; height: 1px; background: var(--color-border); }
+.ui-divider > span { padding: 3px 12px; border: 1px solid var(--color-border); border-radius: 999px; background: var(--color-surface); white-space: nowrap; }
+
+.ui-badge { display: inline-flex; align-items: center; padding: 1px 6px; border-radius: 4px; background: var(--color-surface-strong); color: var(--color-muted); font-size: 11px; font-weight: 700; line-height: 16px; white-space: nowrap; }
+.ui-badge.is-live { background: var(--color-primary-soft); color: var(--color-primary-soft-text); }
+.ui-badge.is-warn { background: var(--color-mode-shoulder-soft); color: var(--color-heading); }
+
+/* A clickable list row (records, pane lists). */
+.ui-row { display: block; width: 100%; border-radius: 8px; text-align: left; cursor: pointer; }
+.ui-row:hover { background: var(--color-surface-muted); }
+.ui-row[aria-pressed="true"] { background: color-mix(in srgb, var(--color-mode-shoulder) 16%, var(--color-surface)); }
+}

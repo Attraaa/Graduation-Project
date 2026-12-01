@@ -6,7 +6,6 @@ import FindId from './pages/FindId';
 import FindPassword from './pages/FindPassword';
 import Dashboard from './pages/Dashboard';
 import Statistics from './pages/Statistics';
-import Settings from './pages/Settings';
 import AiReview from './pages/AiReview';
 import AppLayout from './components/layout/AppLayout';
 import LearningHistory from './pages/LearningHistory';
@@ -16,6 +15,7 @@ import { MODAL_VISIBILITY_EVENT } from './components/dialog/modalEvents';
 import './components/dialog/modal.css';
 import SystemNotifications from './features/notifications/SystemNotifications';
 import { readPreference } from './utils/localPreferences';
+import { SettingsRoute } from './features/settings/SettingsWindow';
 
 function App() {
   useEffect(() => {
@@ -52,7 +52,8 @@ function App() {
               <Route path="/statistics" element={<Statistics />} />
               <Route path="/history" element={<LearningHistory />} />
               <Route path="/ai-review" element={<AiReview />} />
-              <Route path="/settings" element={<Settings />} />
+              {/* 환경설정 is a window over the current page since 2026-12-01; the old address opens it over home. */}
+              <Route path="/settings" element={<SettingsRoute />} />
             </Route>
           </Routes>
         </DialogProvider>

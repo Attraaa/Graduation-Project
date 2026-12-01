@@ -1,7 +1,11 @@
-import { useLayoutEffect, useRef, type KeyboardEvent } from 'react';
+import { useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react';
+import { BarChart2 } from 'lucide-react';
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
+import Page from '../components/layout/Page';
+import { usePane } from '../components/layout/pane';
 import DayDetail from '../features/dashboard/DayDetail';
 import { SourceError, SourceLoading } from '../features/dashboard/SourceState';
+import { longDate } from '../features/dashboard/format';
 import { pastDateOrNull } from '../features/dashboard/summary';
 import KeyboardStatistics from '../features/keyboard/KeyboardStatistics';
 import { todayDateKey } from '../features/records/views';
@@ -18,6 +22,11 @@ const MODES: { id: StatMode; name: string; dot: string }[] = [
 ];
 const PERIODS: PeriodDays[] = [1, 7, 30];
 
+/**
+ * 통계 (Slack layout, 2026-12-01): header, the 상체·키보드 tabs with the period on the same line, the tab's sections,
+ * and the right pane with one day's summary. A day chosen in a date chart goes to the pane (2026-12-01 decision);
+ * the pane links to that day's history.
+ */
 export default function Statistics() {
   const [params, setParams] = useSearchParams();
   const navigate = useNavigate();
@@ -36,6 +45,13 @@ export default function Statistics() {
     return updated;
   }, { replace: true });
   const { summary, keyboard, status, retrySource } = useStatisticsData(end, days);
+  const pane = usePane('statistics');
+  // A picked day belongs to the period it was picked in.
+  const period = `${end}:${days}`;
+  const [picked, setPicked] = useState<{ period: string; date: string } | null>(null);
+  const pickedDate = picked?.period === period ? picked.date : undefined;
+  const shownDate = pickedDate ?? (days === 1 ? end : summary.days.findLast(day => day.hasRecords)?.date ?? end);
+  const shownDay = summary.days.find(day => day.date === shownDate);
   const tabs = useRef<Partial<Record<StatMode, HTMLButtonElement | null>>>({});
   useLayoutEffect(() => {
     if (state?.focusStatisticsTab) tabs.current[mode]?.focus({ preventScroll: true });
@@ -55,11 +71,13 @@ export default function Statistics() {
     tabs.current[MODES[next].id]?.focus();
   };
   const openHistory = (date: string) => navigate(`/history?date=${date}`, { state: { focusHistoryDate: true } });
+  // A day pressed in a chart opens the pane; one chosen in the list under it only changes the pane's day.
+  const selectDate = (date: string, open = true) => { setPicked({ period, date }); if (open) pane.show(); };
   const detail = (date: string) => {
     const day = summary.days.find(item => item.date === date);
-    return day?.hasRecords ? <DayDetail day={day} hint="눌러서 학습이력 보기 →" /> : null;
+    return day?.hasRecords ? <DayDetail day={day} hint="눌러서 그날 요약 보기" /> : null;
   };
-  const shared = { today, detail, onSelectDate: openHistory, onOpenHistory: () => openHistory(end) };
+  const shared = { today, detail, onSelectDate: selectDate, selectedDate: pickedDate, onOpenHistory: () => openHistory(end) };
   const panel = (id: StatMode) => {
     if (id === 'keyboard') {
       return status.keyboard === 'loading' ? <SourceLoading className="h-96" />
@@ -70,43 +88,46 @@ export default function Statistics() {
       : <UpperBodyPanel summary={summary} periodDays={days} focusEye={focusEye}
         status={{ posture: status.posture, eye: status.eye }} retry={{ posture: retrySource.posture, eye: retrySource.eye }} {...shared} />;
   };
+  const loadingDay = status.posture === 'loading' || status.eye === 'loading' || status.keyboard === 'loading';
+  const periodText = days === 1 ? longDate(end) : rangeText(summary.range.dates[0], end);
 
   return (
-    <div className="space-y-4 pb-4">
-      <header className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-2xl font-extrabold text-heading">통계</h1>
-        <div className="flex flex-wrap items-center gap-3">
-          {days === 1 ? <input type="date" aria-label="조회 날짜" value={end} max={today}
+    <Page title="통계" icon={<BarChart2 size={17} />} sub={periodText}
+      tabs={<>
+        <div role="tablist" aria-label="모드" className="ui-tabs">
+          {MODES.map(item => (
+            <button key={item.id} ref={element => { tabs.current[item.id] = element; }} type="button" role="tab" aria-selected={mode === item.id}
+              id={`stats-tab-${item.id}`} aria-controls={`stats-panel-${item.id}`} tabIndex={mode === item.id ? 0 : -1}
+              onKeyDown={switchTab} onClick={() => update('mode', item.id)}>
+              <span aria-hidden="true" className={`h-2 w-2 rounded-full ${item.dot}`} />{item.name}
+            </button>
+          ))}
+        </div>
+        <div className="flex flex-wrap items-center gap-2 py-1.5">
+          {days === 1 && <input type="date" aria-label="조회 날짜" value={end} max={today}
             onChange={event => { if (pastDateOrNull(event.target.value, today)) update('end', event.target.value); }}
-            className="rounded-lg border border-border bg-surface px-3 py-1.5 text-sm text-heading" />
-            : <span className="text-sm text-muted">{rangeText(summary.range.dates[0], end)}</span>}
+            className="ui-input h-8 w-auto py-0 text-[13px]" />}
           {end !== today && (
-            <button type="button" onClick={() => update('end', today)} className="text-sm font-semibold text-secondary-text hover:underline">{days === 1 ? '오늘 보기' : '오늘까지 보기'}</button>
+            <button type="button" onClick={() => update('end', today)} className="ui-link text-[13px]">{days === 1 ? '오늘 보기' : '오늘까지 보기'}</button>
           )}
-          <div role="group" aria-label="기간" className="flex rounded-xl bg-track p-1">
+          <div role="group" aria-label="기간" className="ui-seg">
             {PERIODS.map(value => (
-              <button key={value} type="button" aria-pressed={days === value} onClick={() => update('days', String(value))}
-                className={`rounded-lg px-3 py-1 text-sm font-semibold ${days === value ? 'bg-surface text-heading shadow-sm' : 'text-muted'}`}>
-                {`${value}일`}
-              </button>
+              <button key={value} type="button" aria-pressed={days === value} onClick={() => update('days', String(value))}>{`${value}일`}</button>
             ))}
           </div>
         </div>
-      </header>
-      <div role="tablist" aria-label="모드" className="flex flex-wrap gap-2">
-        {MODES.map(item => (
-          <button key={item.id} ref={element => { tabs.current[item.id] = element; }} type="button" role="tab" aria-selected={mode === item.id}
-            id={`stats-tab-${item.id}`} aria-controls={`stats-panel-${item.id}`} tabIndex={mode === item.id ? 0 : -1}
-            onKeyDown={switchTab} onClick={() => update('mode', item.id)}
-            className={`flex items-center gap-2 rounded-full px-4 py-1.5 text-sm font-semibold ${mode === item.id ? 'bg-heading text-surface' : 'border border-border bg-surface text-heading'}`}>
-            <span aria-hidden="true" className={`h-2 w-2 rounded-full ${item.dot}`} />{item.name}
-          </button>
-        ))}
-      </div>
+      </>}
+      pane={{ state: pane, label: '그날 요약 패널', title: longDate(shownDate), sub: pickedDate ? '그래프에서 고른 날' : days === 1 ? '조회한 날' : '기간의 마지막 기록',
+        children: <>
+          {loadingDay && !shownDay?.hasRecords ? <SourceLoading className="h-28" />
+            : shownDay?.hasRecords ? <DayDetail plain day={shownDay} />
+            : <p className="text-sm text-muted">이 날은 측정 기록이 없어요.</p>}
+          <button type="button" className="ui-link self-start text-sm" onClick={() => openHistory(shownDate)}>학습이력에서 보기 →</button>
+        </> }}>
       {MODES.map(item => <section key={item.id} role="tabpanel" id={`stats-panel-${item.id}`}
         aria-labelledby={`stats-tab-${item.id}`} hidden={mode !== item.id}>
         {mode === item.id && panel(item.id)}
       </section>)}
-    </div>
+    </Page>
   );
 }

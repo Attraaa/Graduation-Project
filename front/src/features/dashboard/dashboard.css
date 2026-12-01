@@ -1,39 +1,27 @@
-@media (width < 48rem) {
-  .dashboard-card[data-compact-visible='false'] { display: none; }
+/* Home (Slack layout, 2026-12-01). 하나씩 보기: the chosen mode large, its controls in the bar at the bottom. */
+.home-focus { display: flex; flex: 1; min-height: 0; flex-direction: column; gap: 10px; padding: 14px 16px 0; }
+.home-focus > .monitoring-preview { flex: 1 1 auto; min-height: 150px; border-radius: 10px; }
+.home-scores { flex: none; padding: 2px 4px 0; --monitor-meter-size: clamp(3.25rem, 11dvh, 5.75rem); }
+.home-trend { display: flex; flex: none; height: clamp(104px, 18dvh, 156px); min-height: 0; flex-direction: column; }
 
-  .dashboard-card[data-compact-visible='true'] {
-    display: grid;
-    min-height: min-content;
-    grid-template-rows: auto auto minmax(min-content, 1fr) minmax(6rem, 1.2fr);
-  }
+.home-composer { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 10px 16px 14px; padding: 8px 10px; border: 1px solid var(--color-border-strong); border-radius: 10px; background: var(--color-surface); }
+.home-composer-state { display: flex; min-width: 0; flex: 1 1 10rem; align-items: center; font-size: 13px; }
+.home-composer-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-left: auto; }
 
-  .dashboard-card .monitoring-preview { display: grid; min-height: min-content; }
+/* The other mode in the right pane. */
+.home-other { --mc: var(--color-mode-upper); overflow: hidden; border: 1px solid var(--color-border); border-radius: 10px; }
+.home-other.is-keyboard { --mc: var(--color-mode-keyboard); }
+.home-other > header { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; padding: 9px 10px; }
+.home-other > header > b { display: flex; align-items: center; gap: 6px; color: var(--color-heading); font-size: 14px; }
+.home-other > header > b > i { width: 8px; height: 8px; border-radius: 50%; background: var(--mc); }
+.home-other > header > div:last-child { margin-left: auto; }
+.home-other > .monitoring-preview { border-radius: 0; }
+.home-other-metrics { padding: 10px 8px 8px; --monitor-meter-size: 3.5rem; }
 
-  /* The guide can grow with wrapped text while the camera keeps a useful minimum height. */
-  .dashboard-card .monitoring-preview::before {
-    content: '';
-    grid-area: 1 / 1;
-    min-height: 5.5rem;
-  }
-
-  .dashboard-card .monitoring-guidance {
-    position: relative;
-    grid-area: 1 / 1;
-    align-self: end;
-  }
-}
-
-@media (32rem <= width < 48rem) and (height < 33rem) {
-  .dashboard-card[data-compact-visible='true'] {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
-    grid-template-rows: auto auto minmax(min-content, 1fr);
-  }
-
-  .dashboard-card > header { grid-column: 1 / -1; }
-  .dashboard-card > .dashboard-metrics { grid-column: 1; }
-
-  .dashboard-card > .dashboard-trend {
-    grid-area: 2 / 2 / 4 / 3;
-    border-left: 1px solid var(--color-border);
-  }
+/* 나란히 보기 (시안 27): two columns whose rows line up. */
+.home-split { display: grid; flex: 1; min-height: 0; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: auto auto minmax(7rem, 1.2fr) minmax(8rem, 1fr); column-gap: 12px; padding: 12px 16px 14px; }
+.home-split > .dashboard-card { display: grid; grid-row: span 4; grid-template-rows: subgrid; }
+@container (max-width: 34rem) {
+  .home-split { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; row-gap: 12px; }
+  .home-split > .dashboard-card { grid-row: auto; grid-template-rows: auto auto 13rem 9rem; }
 }

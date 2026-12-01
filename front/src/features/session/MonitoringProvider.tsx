@@ -24,7 +24,6 @@ import type { MonitoringMode } from './modes';
 import { appendTrend, type TrendPoint } from './trend';
 import { usePostureNotifications } from '../notifications/usePostureNotifications';
 import { useActivityNotifications } from '../notifications/useActivityNotifications';
-import MonitoringDesktopBridge from '../overlay/MonitoringDesktopBridge';
 import { systemIssue } from '../notifications/issues';
 import { sessionLabel } from './presentation';
 import { cameraEyeId } from './cameraRecordId';
@@ -172,7 +171,7 @@ export default function MonitoringProvider({ children }: { children: ReactNode }
     keyboard: { controls: { ...keyboard, pause: () => { keyboard.pause(); setKeyboardTrend(points => appendTrend(points, { at: performance.now(), neck: null, balance: null, keyboard: null })); } }, snapshot: keys, trend: keyboardTrend, start: startKeyboard, remap: remapKeyboard },
   };
   return <CameraProvider modeId="upper_body" deviceId={upper.deviceId} cameraLabel={deviceLabel(upper)} paused={upper.isPaused} onOpen={openCamera}>
-    {error && <p role="alert" className="text-sm text-danger">{error}</p>}
+    {error && <p role="alert" className="px-4 py-2 text-sm text-danger-text">{error}</p>}
     <KeyboardCamera base={base} openCamera={openCamera} portal={portal} configMode={configMode} setConfigMode={setConfigMode}
       onPosture={onPosture} onKeyboard={onKeyboard} onEyeUpdate={onEyeUpdate} onEyeSample={onEyeSample}
       remapRequest={remap} referenceRequest={referenceRequest} eyeRetryRequest={eyeRetryRequest} cameraRun={cameraRun}
@@ -200,7 +199,6 @@ function MonitoringRuntime({ base, children, upperCamera, portal, configMode, se
   const session = configMode === 'upper_body' ? upper : keyboard;
   const camera = configMode === 'upper_body' ? upperCamera : keyboardCamera;
   return <MonitoringContext.Provider value={{ upper: { ...base.upper, camera: upperCamera }, keyboard: { ...base.keyboard, camera: keyboardCamera } }}>
-    <MonitoringDesktopBridge />
     <div hidden aria-hidden="true">
       <CameraContext.Provider value={upperCamera}>
         <PostureMonitor key={upper.run} isRunning={upper.isRunning} paused={upper.isPaused} referenceRequest={referenceRequest} cameraRun={cameraRun} deviceId={upper.deviceId} onUpdate={onPosture} recordCapture={beginPostureRecording} balanceSensitivity={sensitivity.balance} habitRule={sensitivity.habit} faces={faces} />
@@ -217,7 +215,7 @@ function MonitoringRuntime({ base, children, upperCamera, portal, configMode, se
       <h2>모드와 카메라</h2>
       <p role="status" className="camera-hint">{sessionLabel(session, configMode === 'upper_body' ? base.upper.snapshot.phase : base.keyboard.snapshot.phase)}</p>
       {session.failed && <p role="alert" className="camera-error">카메라·분석 연결을 확인한 뒤 본창에서 다시 시작해 주세요.</p>}
-      <label className="camera-field">모드<select aria-label="모드" value={configMode} onChange={event => setConfigMode(event.target.value as MonitoringMode)}><option value="upper_body">상체 · 목·어깨·안구</option><option value="keyboard">키보드</option></select></label>
+      <label className="camera-field">모드<select aria-label="모드" value={configMode} onChange={event => setConfigMode(event.target.value as MonitoringMode)}><option value="upper_body">상체 · 목·좌우 균형·깜빡임</option><option value="keyboard">키보드</option></select></label>
       <label className="camera-field">사용할 카메라<select aria-label="사용할 카메라" value={session.deviceId} disabled={session.isRunning} onChange={event => session.setDeviceId(event.target.value)}><option value="">기본 카메라</option>{session.devices.filter(device => device.deviceId).map((device, index) => <option key={device.deviceId} value={device.deviceId}>{device.label || `카메라 ${index + 1}`}</option>)}</select></label>
       {session.deviceError && <p role="alert" className="camera-error">{session.deviceError}</p>}
       {session.isRunning && <p className="camera-hint">장치를 바꾸려면 해당 모드를 중지해 주세요.</p>}

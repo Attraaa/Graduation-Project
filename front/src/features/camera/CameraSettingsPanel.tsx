@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState, type CSSProperties, type PointerEvent, type ReactNode } from 'react';
-import { CameraOff, CircleCheck, FlipHorizontal2, FlipVertical2, LoaderCircle, RotateCw, RotateCcw, ScanLine, Hand, MousePointer2, Maximize, Minus, Plus, TriangleAlert } from 'lucide-react';
+import { CameraOff, CircleCheck, FlipHorizontal2, FlipVertical2, LoaderCircle, RotateCw, RotateCcw, ScanLine, Hand, MousePointer2, Maximize, Minus, Plus, TriangleAlert, Video } from 'lucide-react';
 import { getLearningMode } from '../../data/modes';
 import { useCameraSettings } from './context';
 import { defaultQuad, validQuad, type GridSettings, type Point, type Quad } from './profile';
@@ -179,10 +179,10 @@ export default function CameraSettingsPanel({ selection, keyboardStatus }: { sel
   </>;
   return <div className="camera-settings-app" onClick={() => { if (menu) setMenu(null); }}>
     <WindowTitleBar title="카메라 설정 · Moti" />
-    <header className="camera-settings-header"><div><h1>카메라 설정</h1><p>{getLearningMode(camera.modeId).title} <span>·</span> {camera.cameraLabel}</p></div></header>
     <main className="camera-settings-main">
       <section className="camera-preview-area" aria-label="카메라 설정 미리보기">
-        <div ref={image} className={`camera-preview-image${panning ? ' is-panning' : ''}`} data-tool={tool} style={{ '--preview-ratio': ratio } as CSSProperties}
+        <header className="camera-settings-header"><h1><Video size={17} />카메라 설정</h1><p>{getLearningMode(camera.modeId).title} <span>·</span> {camera.cameraLabel}</p></header>
+        <div className="camera-preview-stage"><div ref={image} className={`camera-preview-image${panning ? ' is-panning' : ''}`} data-tool={tool} style={{ '--preview-ratio': ratio } as CSSProperties}
           onPointerDownCapture={beginPan} onPointerMoveCapture={movePan} onPointerUpCapture={finishPan} onPointerCancelCapture={finishPan} onLostPointerCapture={finishPan}
           onAuxClick={event => { if (event.button === 1) event.preventDefault(); }}>
             <canvas ref={canvas} />
@@ -193,7 +193,7 @@ export default function CameraSettingsPanel({ selection, keyboardStatus }: { sel
               {grid.quad.map((p, i) => { const x = p[0] * 1000, y = p[1] * 1000 / ratio, size = 1000 / Math.max(1, previewWidth); return <g key={i} data-corner={i} className="camera-corner"><rect x={x - 20 * size} y={y - 20 * size} width={40 * size} height={40 * size} fill="transparent" /><path d={`M ${x + (i === 0 || i === 3 ? 15 : -15) * size} ${y} L ${x} ${y} L ${x} ${y + (i < 2 ? 15 : -15) * size}`} stroke="#1cb0f6" strokeWidth="3" fill="none" vectorEffect="non-scaling-stroke" /><rect x={x - 4 * size} y={y - 4 * size} width={8 * size} height={8 * size} fill="white" stroke="#1cb0f6" strokeWidth="2" vectorEffect="non-scaling-stroke" /></g>; })}
             </svg>}
           {!connected && <div className="camera-off"><CameraOff size={36} /><strong>카메라 꺼짐</strong><p>홈에서 시작을 눌러 주세요.</p></div>}
-        </div>
+        </div></div>
         {connected && <div className="camera-preview-toolbar" role="toolbar" aria-label="미리보기 보기 도구">
           {camera.modeId === 'keyboard' && <><button type="button" aria-label="영역 편집" aria-pressed={tool === 'edit'} title="키보드 영역과 모서리 편집" onClick={() => setTool('edit')}><MousePointer2 size={16} />영역 편집</button><button type="button" aria-label="화면 이동" aria-pressed={tool === 'move'} title="드래그로 이동 · 휠 버튼 드래그도 가능" onClick={() => setTool('move')}><Hand size={16} />이동</button></>}
           <output aria-label="카메라 확대율" title="영상 위에서 휠로 확대·축소">{Math.round(profile.zoom * 100)}%</output>

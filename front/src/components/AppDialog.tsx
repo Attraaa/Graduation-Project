@@ -1,7 +1,6 @@
 import React, { useCallback, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useLocation } from 'react-router-dom';
 import { AlertTriangle, CheckCircle2, HelpCircle, Info, X } from 'lucide-react';
-import Button from './Button';
 import { DialogContext } from './dialog/dialogContext';
 import type { DialogContextValue, DialogOptions, DialogTone } from './dialog/dialogContext';
 import ModalFrame from './dialog/ModalFrame';
@@ -13,31 +12,11 @@ type DialogState = DialogOptions & {
   resolve: (value: boolean) => void;
 };
 
-const toneStyles: Record<DialogTone, { icon: React.ReactNode; badge: string; title: string; button: 'primary' | 'secondary' | 'danger' | 'warning' }> = {
-  info: {
-    icon: <Info size={26} />,
-    badge: 'bg-blue-50 text-secondary border-blue-100',
-    title: '알림',
-    button: 'secondary',
-  },
-  success: {
-    icon: <CheckCircle2 size={26} />,
-    badge: 'bg-green-50 text-brand border-green-100',
-    title: '완료',
-    button: 'primary',
-  },
-  warning: {
-    icon: <AlertTriangle size={26} />,
-    badge: 'bg-yellow-50 text-warning-border border-yellow-100',
-    title: '확인 필요',
-    button: 'warning',
-  },
-  danger: {
-    icon: <AlertTriangle size={26} />,
-    badge: 'bg-red-50 text-danger border-red-100',
-    title: '주의',
-    button: 'danger',
-  },
+const toneStyles: Record<DialogTone, { icon: React.ReactNode; title: string }> = {
+  info: { icon: <Info size={18} />, title: '알림' },
+  success: { icon: <CheckCircle2 size={18} />, title: '완료' },
+  warning: { icon: <AlertTriangle size={18} />, title: '확인 필요' },
+  danger: { icon: <AlertTriangle size={18} />, title: '주의' },
 };
 
 const normalizeOptions = (options: string | DialogOptions): DialogOptions => {
@@ -107,33 +86,23 @@ export const DialogProvider = ({ children }: { children: React.ReactNode }) => {
       {children}
       {dialog && (
         <ModalFrame key={dialog.id} role="alertdialog" aria-labelledby={titleId} aria-describedby={messageId} onDismiss={() => closeDialog(false)}>
-            <div className="mb-5 flex items-start justify-between gap-4">
-              <div className={`flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl border-2 ${style.badge}`}>
-                {dialog.mode === 'confirm' && tone === 'warning' ? <HelpCircle size={26} /> : style.icon}
-              </div>
-              <button
-                type="button"
-                onClick={() => closeDialog(false)}
-                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-muted transition hover:bg-gray-100 hover:text-heading"
-                aria-label="닫기"
-              >
-                <X size={20} />
-              </button>
-            </div>
-
-            <h2 id={titleId} className="mb-2 text-xl font-black text-heading">{title}</h2>
-            <p id={messageId} className="whitespace-pre-line text-sm font-bold leading-6 text-muted">{dialog.message}</p>
-
-            <div className={`mt-6 grid gap-3 ${dialog.mode === 'confirm' ? 'grid-cols-2' : 'grid-cols-1'}`}>
-              {dialog.mode === 'confirm' && (
-                <Button type="button" data-modal-autofocus variant="outline" onClick={() => closeDialog(false)}>
-                  {dialog.cancelLabel}
-                </Button>
-              )}
-              <Button type="button" data-modal-autofocus={dialog.mode === 'alert' || undefined} variant={style.button} onClick={() => closeDialog(true)}>
-                {dialog.confirmLabel}
-              </Button>
-            </div>
+          <header className="modal-head">
+            <span aria-hidden="true" className={`modal-icon tone-${tone}`}>
+              {dialog.mode === 'confirm' && tone === 'warning' ? <HelpCircle size={18} /> : style.icon}
+            </span>
+            <h2 id={titleId}>{title}</h2>
+            <button type="button" onClick={() => closeDialog(false)} className="ui-btn is-ghost is-icon" aria-label="닫기"><X size={18} /></button>
+          </header>
+          <p id={messageId} className="modal-body whitespace-pre-line text-sm leading-6 text-heading">{dialog.message}</p>
+          <footer className="modal-foot">
+            {dialog.mode === 'confirm' && (
+              <button type="button" data-modal-autofocus className="ui-btn is-lg" onClick={() => closeDialog(false)}>{dialog.cancelLabel}</button>
+            )}
+            <button type="button" data-modal-autofocus={dialog.mode === 'alert' || undefined}
+              className={`ui-btn is-lg ${tone === 'danger' ? 'is-danger' : 'is-primary'}`} onClick={() => closeDialog(true)}>
+              {dialog.confirmLabel}
+            </button>
+          </footer>
         </ModalFrame>
       )}
     </DialogContext.Provider>

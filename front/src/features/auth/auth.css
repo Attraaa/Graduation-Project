@@ -1,0 +1,32 @@
+/* Sign-in screens (Slack sign-in, 2026-12-01): a large title, wide fields and one large button. */
+.auth-page { display: flex; flex-direction: column; align-items: center; overflow-y: auto; padding: 36px 24px 44px; background: var(--color-surface); color: var(--color-heading); }
+.auth-logo { display: flex; align-items: center; gap: 9px; margin-bottom: 24px; font-size: 20px; font-weight: 800; }
+.auth-logo img { width: 30px; height: 30px; border-radius: 8px; }
+.auth-page h1 { font-size: clamp(26px, 4vw, 34px); font-weight: 800; letter-spacing: -.02em; line-height: 1.25; text-align: center; word-break: keep-all; }
+.auth-sub { max-width: 440px; margin: 8px 0 24px; color: var(--color-muted); font-size: 15px; text-align: center; word-break: keep-all; }
+.auth-body { display: flex; width: 400px; max-width: 100%; flex-direction: column; gap: 12px; }
+.auth-form { display: flex; flex-direction: column; gap: 12px; }
+.auth-form .ui-input { --in-h: 42px; }
+.auth-field { display: flex; flex-direction: column; gap: 6px; color: var(--color-heading); font-size: 13px; font-weight: 700; }
+.auth-row { display: flex; gap: 8px; }
+.auth-row > .ui-input { flex: 1; min-width: 0; }
+.auth-row > .ui-btn { --btn-h: 42px; }
+.auth-msg { margin-top: -4px; font-size: 12.5px; font-weight: 600; }
+.auth-msg.is-ok { color: var(--color-primary-soft-text); }
+.auth-msg.is-error { color: var(--color-danger-text); }
+.auth-note { color: var(--color-muted); font-size: 12.5px; }
+.auth-result { padding: 10px 12px; border: 1px solid var(--color-border); border-radius: 6px; background: var(--color-surface-muted); color: var(--color-heading); font-size: 13px; }
+.auth-links { display: flex; justify-content: center; gap: 14px; font-size: 13px; }
+.auth-foot { margin-top: 20px; color: var(--color-muted); font-size: 13px; text-align: center; }
+
+.auth-steps { display: flex; justify-content: center; gap: 6px 14px; flex-wrap: wrap; margin-bottom: 4px; color: var(--color-muted); font-size: 12.5px; font-weight: 700; }
+.auth-steps li { display: flex; align-items: center; gap: 6px; }
+.auth-steps li > b { display: grid; width: 20px; height: 20px; place-items: center; border: 1px solid var(--color-border-strong); border-radius: 50%; font-size: 11px; }
+.auth-steps li[aria-current="step"] { color: var(--color-heading); }
+.auth-steps li[aria-current="step"] > b, .auth-steps li[data-done="true"] > b { border-color: var(--color-primary); background: var(--color-primary); color: var(--color-on-primary); }
+
+/* Six boxes over one real input: typing and pasting go to the input, the boxes only show the digits. */
+.code-input { position: relative; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px; }
+.code-input > span { display: grid; height: 52px; place-items: center; border: 1px solid var(--color-border-strong); border-radius: 6px; background: var(--color-surface); color: var(--color-heading); font-size: 22px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.code-input > span[data-active="true"] { border-color: var(--color-secondary); box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-secondary) 24%, transparent); }
+.code-input > input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: text; font-size: 16px; }

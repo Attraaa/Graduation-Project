@@ -1,9 +1,8 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { KeyRound } from 'lucide-react';
 import { useDialog } from '../../components/dialog/useDialog';
 import { usePasswordReset, type ResetStep } from '../../hooks/usePasswordReset';
 import { changeEmail, getCurrentUser, readAccountEmail, requestEmailCode } from '../../utils/authStore';
-import { BUTTON, BUTTON_STRONG, Field, INPUT, Modal, SettingsCard } from './parts';
+import { BUTTON, BUTTON_STRONG, Field, INPUT, Modal, SettingRow, SettingsGroup } from './parts';
 
 const RESET_BUTTON: Record<ResetStep, [idle: string, busy: string]> = {
   request: ['인증 코드 받기', '보내는 중…'],
@@ -66,7 +65,7 @@ function EmailWindow({ current, onClose, onSaved }: {
             </Field>
           </>
         )}
-        {message.text && <p role="status" className={`text-sm font-semibold ${message.error ? 'text-danger' : 'text-muted'}`}>{message.text}</p>}
+        {message.text && <p role="status" className={`text-sm font-semibold ${message.error ? 'text-danger-text' : 'text-muted'}`}>{message.text}</p>}
         <button type="submit" disabled={busy !== null} className={`${BUTTON_STRONG} w-full`}>
           {sent ? (busy === 'save' ? '저장 중…' : '저장') : (busy === 'send' ? '보내는 중…' : '인증 코드 받기')}
         </button>
@@ -157,21 +156,18 @@ export default function AccountSecurity() {
     else void notify({ title: '이메일 등록 필요', message: '비밀번호를 재설정하려면 먼저 이메일을 등록해 주세요. 인증 코드를 그 이메일로 보내요.', tone: 'warning' });
   };
 
+  const emailText = savedEmail ?? (savedEmail === null ? '등록된 이메일 없음' : emailState.status === 'error' ? '이메일 조회 실패' : '불러오는 중…');
   return (
-    <SettingsCard title="비밀번호 · 이메일" icon={<KeyRound size={18} />}>
-      <div className="space-y-1">
-        <p className="text-xs font-semibold text-muted">이메일 (아이디 찾기·비밀번호 재설정용)</p>
-        <p className="truncate text-sm font-semibold text-heading">
-          {savedEmail ?? (savedEmail === null ? '등록된 이메일 없음' : emailState.status === 'error' ? '이메일 조회 실패' : '불러오는 중…')}
-        </p>
+    <SettingsGroup>
+      <SettingRow title="이메일" detail={<><span className="font-semibold text-heading">{emailText}</span> · 아이디 찾기·비밀번호 재설정용</>}>
         {emailState.status === 'error' && <button type="button" className={BUTTON}
           onClick={() => { setEmailState({ status: 'loading' }); retry(value => value + 1); }}>이메일 다시 조회</button>}
-      </div>
-      {savedEmail === null && <p className="text-xs font-semibold text-danger">등록된 이메일이 없어요. 등록해야 아이디 찾기와 비밀번호 재설정을 할 수 있어요.</p>}
-      <div className="mt-auto grid grid-cols-2 gap-2">
         <button type="button" disabled={emailState.status !== 'ready'} onClick={() => setOpen('email')} className={BUTTON}>{savedEmail === null ? '이메일 등록' : '이메일 변경'}</button>
+      </SettingRow>
+      {savedEmail === null && <p className="text-xs font-semibold text-danger-text">등록된 이메일이 없어요. 등록해야 아이디 찾기와 비밀번호 재설정을 할 수 있어요.</p>}
+      <SettingRow title="비밀번호">
         <button type="button" disabled={emailState.status !== 'ready'} onClick={openPassword} className={BUTTON_STRONG}>비밀번호 재설정</button>
-      </div>
+      </SettingRow>
       {open === 'email' && (
         <EmailWindow current={savedEmail ?? null} onClose={() => setOpen(null)} onSaved={async (email, message) => {
           setEmailState({ status: 'ready', email });
@@ -185,6 +181,6 @@ export default function AccountSecurity() {
           await notify({ title: '재설정 완료', message: '비밀번호를 바꿨어요. 다음 로그인부터 새 비밀번호를 쓰세요.', tone: 'success' });
         }} />
       )}
-    </SettingsCard>
+    </SettingsGroup>
   );
 }

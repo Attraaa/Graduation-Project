@@ -1,14 +1,18 @@
 @import "tailwindcss";
 @import "./styles/tokens.css";
+@import "./styles/ui.css";
 
+/* Windows (D1) always has Segoe UI and Malgun Gothic, so no web font is downloaded or bundled. */
 body {
   background-color: var(--color-background);
   color: var(--color-text);
-  font-family: 'Nunito', 'Inter', system-ui, sans-serif;
+  font-family: 'Segoe UI', 'Malgun Gothic', 'Apple SD Gothic Neo', system-ui, sans-serif;
   margin: 0;
   padding: 0;
   overflow-x: hidden;
 }
+
+.dark-theme { color-scheme: dark; }
 
 /* Scrollbars in both themes: a plain gray bar with round ends and a small triangle button at each end.
    Setting scrollbar-color or scrollbar-width on an element turns these rules off for it in Chromium. */
@@ -22,71 +26,3 @@ body {
 ::-webkit-scrollbar-button:single-button:vertical:increment { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 8 8'%3E%3Cpath d='M4 5.75 1 2h6z' fill='%238b93a1'/%3E%3C/svg%3E"); }
 ::-webkit-scrollbar-button:single-button:horizontal:decrement { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 8 8'%3E%3Cpath d='M2.25 4 6 1v6z' fill='%238b93a1'/%3E%3C/svg%3E"); }
 ::-webkit-scrollbar-button:single-button:horizontal:increment { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 8 8'%3E%3Cpath d='M5.75 4 2 7V1z' fill='%238b93a1'/%3E%3C/svg%3E"); }
-
-/* Duolingo style button base */
-.btn-duo {
-  @apply relative rounded-2xl font-bold uppercase tracking-wider transition-all;
-  border-bottom-width: 4px;
-}
-
-/* Press feedback keeps the pointer target in place. */
-.btn-duo:active:not(:disabled) {
-  filter: brightness(.9);
-}
-
-.btn-primary {
-  background: var(--color-button-primary);
-  @apply border-primary-border text-white hover:brightness-95;
-}
-
-.btn-secondary {
-  background: var(--color-button-secondary);
-  @apply border-secondary-border text-white hover:brightness-95;
-}
-
-.btn-danger {
-  background: var(--color-button-danger);
-  @apply border-danger-border text-white hover:brightness-95;
-}
-
-.btn-warning {
-  @apply bg-warning border-warning-border text-warning-foreground hover:brightness-95;
-}
-
-/* Card style */
-.card-duo {
-  @apply bg-surface rounded-3xl border-2 border-border p-6;
-}
-
-/* Compatibility for pages still using literal Tailwind colors. Migrate these
-   selectors alongside each page, after it adopts the shared tokens. */
-.dark-theme main,
-.dark-theme .bg-\[\#f7f7f7\] {
-  background-color: var(--color-background);
-}
-
-.dark-theme .card-duo,
-.dark-theme .bg-white {
-  background-color: var(--color-surface);
-  border-color: var(--color-border);
-}
-
-.dark-theme .bg-gray-50 {
-  background-color: var(--color-surface-muted);
-}
-
-.dark-theme .text-gray-700 {
-  color: var(--color-heading);
-}
-
-.dark-theme .text-gray-600,
-.dark-theme .text-gray-500 {
-  color: var(--color-muted);
-}
-
-.dark-theme input,
-.dark-theme select {
-  background-color: var(--color-surface-muted);
-  border-color: var(--color-border);
-  color: var(--color-heading);
-}

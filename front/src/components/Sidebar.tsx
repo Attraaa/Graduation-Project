@@ -1,30 +1,77 @@
-import { useState } from 'react';
-import type React from 'react';
+import { useState, useSyncExternalStore } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { Home, BarChart2, Settings, LogOut, CalendarDays, Sparkles, Ellipsis } from 'lucide-react';
+import { BarChart2, CalendarDays, LogOut, Pause, Play, Settings, Sparkles, Square } from 'lucide-react';
+import motiIconUrl from '../assets/moti-icon.svg';
 import { useMonitoring } from '../features/session/monitoringContext';
-import { logoutAfterSaving } from '../utils/authStore';
-import { useDialog } from './dialog/useDialog';
+import { useEndMeasurement } from '../features/session/measurementEndContext';
+import { modeName, type MonitoringMode } from '../features/session/modes';
+import { sessionClock, sessionLabel } from '../features/session/presentation';
+import { homeFocus, homePath, setHomeLayout, useHomeLayout } from '../features/dashboard/homeView';
+import { recordingDeletionPending, subscribeRecordingDeletion } from '../features/records/deletion';
+import { useOpenSettings } from '../features/settings/settingsWindowContext';
 import OverlayButton from '../features/overlay/OverlayButton';
+import { getCurrentUser, logoutAfterSaving } from '../utils/authStore';
+import { subscribeSession } from '../utils/apiClient';
+import { useDialog } from './dialog/useDialog';
+
+const RECORDS = [
+  { name: '학습이력', path: '/history', icon: <CalendarDays size={16} /> },
+  { name: '통계', path: '/statistics', icon: <BarChart2 size={16} /> },
+  { name: 'AI 총평', path: '/ai-review', icon: <Sparkles size={16} /> },
+];
+
+/**
+ * One measurement in the sidebar (Slack layout, 2026-12-01): its state and time stay in view on every screen, with
+ * start, pause or resume, and stop. The name opens it large on the home screen; start also goes there, because the
+ * upper body's 5-second reference is guided inside the home camera view.
+ */
+function ModeItem({ mode }: { mode: MonitoringMode }) {
+  const all = useMonitoring();
+  const session = mode === 'upper_body' ? all.upper : all.keyboard;
+  const { controls } = session;
+  const navigate = useNavigate();
+  const { pathname, search } = useLocation();
+  const layout = useHomeLayout();
+  const end = useEndMeasurement();
+  const deleting = useSyncExternalStore(subscribeRecordingDeletion, recordingDeletionPending, recordingDeletionPending);
+  const name = modeName(mode);
+  const onHome = pathname === '/dashboard';
+  const large = onHome && layout === 'focus' && homeFocus(search, all.upper.controls.isRunning, all.keyboard.controls.isRunning) === mode;
+  const state = sessionLabel(controls, session.snapshot.phase);
+  const open = () => { setHomeLayout('focus'); navigate(homePath(mode)); };
+  const pauseLabel = controls.isPaused ? '재개' : '일시정지';
+  return <div className={`sb-mode${mode === 'keyboard' ? ' is-keyboard' : ''}`} data-current={large || (onHome && layout === 'split')}>
+    <span aria-hidden="true" className="sb-dot" data-on={controls.isRunning && !controls.isPaused} data-paused={controls.isRunning && controls.isPaused} />
+    <button type="button" className="sb-mode-name" onClick={open} aria-current={large ? 'page' : undefined} title={`${name} 크게 보기`}>
+      <b>{name}</b><small>{controls.isRunning ? `${state} · ${sessionClock(controls.elapsedSeconds)}` : state}</small>
+    </button>
+    <span role="group" aria-label={`${name} 측정 제어`} className="sb-mode-ctl">
+      {controls.isRunning ? <>
+        <button type="button" className={`sb-ctl${controls.isPaused ? ' is-go' : ''}`} aria-label={`${name} ${pauseLabel}`} title={pauseLabel}
+          onClick={controls.isPaused ? controls.resume : controls.pause}>
+          {controls.isPaused ? <Play size={12} fill="currentColor" /> : <Pause size={12} fill="currentColor" />}
+        </button>
+        <button type="button" className="sb-ctl is-stop" aria-label={`${name} 중지`} title="중지" onClick={() => end(mode)}><Square size={10} fill="currentColor" /></button>
+      </> : <button type="button" className="sb-ctl is-go" data-session-start={mode} disabled={deleting} aria-label={`${name} 시작`}
+        title={deleting ? '기록을 삭제한 뒤 측정을 시작할 수 있어요' : '시작'} onClick={() => { session.start(); open(); }}>
+        <Play size={12} fill="currentColor" />
+      </button>}
+    </span>
+  </div>;
+}
 
 const Sidebar = () => {
-  const location = useLocation();
+  const { pathname } = useLocation();
   const navigate = useNavigate();
   const { confirm, notify } = useDialog();
   const { upper, keyboard } = useMonitoring();
+  const openSettings = useOpenSettings();
+  const nickname = useSyncExternalStore(subscribeSession, () => getCurrentUser()?.nickname || getCurrentUser()?.username || '');
   const [leaving, setLeaving] = useState(false);
   const measuring = upper.controls.isRunning || keyboard.controls.isRunning;
+  const running = [upper.controls.isRunning && '상체', keyboard.controls.isRunning && '키보드'].filter(Boolean);
 
-  const navItems = [
-    { name: '학습', path: '/dashboard', icon: <Home size={20} /> },
-    { name: '통계', path: '/statistics', icon: <BarChart2 size={20} /> },
-    { name: '학습이력', path: '/history', icon: <CalendarDays size={20} /> },
-    { name: 'AI 총평', path: '/ai-review', icon: <Sparkles size={20} /> },
-    { name: '설정', path: '/settings', icon: <Settings size={20} /> },
-  ];
-
-  const handleLogout = async (event: React.MouseEvent<HTMLAnchorElement>) => {
-    event.preventDefault();
+  const handleLogout = async () => {
     if (leaving) return;
     const confirmed = await confirm({
       title: '로그아웃',
@@ -50,51 +97,31 @@ const Sidebar = () => {
     } finally { setLeaving(false); }
   };
 
-  const accountActions = <>
-    <OverlayButton />
-    <Link to="/login" onClick={handleLogout}
-      className="flex min-h-12 w-[60px] flex-col items-center justify-center gap-1 rounded-xl text-[11px] font-bold text-danger-text transition-colors hover:bg-nav-active md:min-h-14">
-      <LogOut size={20} aria-hidden="true" />
-      <span className="text-center leading-tight">{leaving ? '기록 저장 중…' : '로그아웃'}</span>
-    </Link>
-  </>;
   return (
-    // Wide screens: a 76px rail with the name under each icon (home 시안 27), so the camera columns get the width.
-    // Narrow screens keep the icon bar along the bottom. The window title bar already shows "Moti".
-    <div className="fixed bottom-0 left-0 right-0 z-50 flex items-center border-t border-border bg-surface px-1 py-1.5 md:relative md:w-[76px] md:shrink-0 md:flex-col md:border-r md:border-t-0 md:px-2 md:py-3">
-      {/* Nav Items */}
-      <nav aria-label="주 메뉴" className="grid w-full grid-cols-6 items-start gap-0.5 md:flex md:flex-col md:items-center md:gap-1">
-        {navItems.map((item) => {
-          const isActive = location.pathname === item.path;
-          return (
-            <Link
-              key={item.name}
-              to={item.path}
-              aria-current={isActive ? 'page' : undefined}
-              className={`flex min-h-12 min-w-0 flex-col items-center justify-center gap-1 rounded-xl text-[10px] font-bold transition-colors md:min-h-14 md:w-[60px] md:py-1.5 md:text-[11px] ${
-                isActive ? 'bg-nav-active text-heading' : 'text-muted hover:bg-nav-active hover:text-heading'
-              }`}
-            >
-              <span aria-hidden="true" className="flex items-center justify-center">{item.icon}</span>
-              <span className="whitespace-nowrap leading-tight">{item.name}</span>
-            </Link>
-          );
-        })}
-        <details className="relative md:hidden">
-          <summary className="flex min-h-12 cursor-pointer list-none flex-col items-center justify-center gap-1 rounded-xl text-[10px] font-bold text-muted hover:bg-nav-active">
-            <Ellipsis size={20} aria-hidden="true" /><span>더보기</span>
-          </summary>
-          <div className="absolute right-1 bottom-full mb-2 flex items-center gap-2 rounded-xl border border-border bg-surface p-2 shadow-lg">
-            {accountActions}
-          </div>
-        </details>
-      </nav>
-
-      {/* User Area */}
-      <div className="mt-auto hidden w-full md:flex md:flex-col md:items-center md:gap-1">
-        {accountActions}
+    <nav aria-label="주 메뉴" className="app-sidebar" data-focus-region>
+      <div className="sb-workspace"><img src={motiIconUrl} alt="" draggable={false} /><b>Moti</b></div>
+      <div className="sb-me">
+        <span aria-hidden="true" className="sb-avatar" data-live={measuring}>{(nickname || '?').charAt(0).toUpperCase()}</span>
+        <div className="sb-me-text"><b>{nickname || '사용자'}</b><small>{running.length ? `측정 중 · ${running.join('·')}` : '측정 없음'}</small></div>
       </div>
-    </div>
+      <section className="sb-section" aria-labelledby="sb-measure"><h2 id="sb-measure">측정</h2>
+        <ModeItem mode="upper_body" /><ModeItem mode="keyboard" />
+      </section>
+      <section className="sb-section" aria-labelledby="sb-records"><h2 id="sb-records">기록</h2>
+        {RECORDS.map(item => <Link key={item.path} to={item.path} className="sb-item" aria-current={pathname === item.path ? 'page' : undefined}>
+          {item.icon}<span>{item.name}</span>
+        </Link>)}
+      </section>
+      <section className="sb-section" aria-labelledby="sb-tools"><h2 id="sb-tools">도구</h2>
+        <OverlayButton />
+        <button type="button" className="sb-item" onClick={() => openSettings()}><Settings size={16} /><span>환경설정</span></button>
+      </section>
+      <div className="sb-foot">
+        <button type="button" className="sb-item is-out" disabled={leaving} onClick={() => { void handleLogout(); }}>
+          <LogOut size={16} /><span>{leaving ? '기록 저장 중…' : '로그아웃'}</span>
+        </button>
+      </div>
+    </nav>
   );
 };
 

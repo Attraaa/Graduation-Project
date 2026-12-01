@@ -82,10 +82,10 @@ try {
   const viewport = (width, height) => send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false });
   const findControl = (selector, label) =>
     `Array.from(document.querySelectorAll(${JSON.stringify(selector)})).find(el => !el.disabled && el.textContent.includes(${JSON.stringify(label)}))`;
+  // Finds and presses in one step, so a control that re-renders (enabled → disabled) between two reads is not missed.
   const click = async (selector, text = '') => {
     const find = findControl(selector, text);
-    await eventually(() => read(`!!(${find})`), Boolean, `${selector} ${text}`);
-    await read(`(${find}).click()`);
+    await eventually(() => read(`(() => { const control = ${find}; if (!control) return false; control.click(); return true; })()`), Boolean, `${selector} ${text}`);
   };
   const clickTopEdge = async (selector, label) => {
     const control = findControl(selector, label);
@@ -235,61 +235,60 @@ try {
     await send('Input.insertText', { text: value });
   }
   await clickTopEdge('form button[type="submit"]', '시작하기');
-  await text('h1', '학습');
+  await eventually(() => read(`!!document.querySelector('.app-sidebar') && !!document.querySelector('.home-focus')`), Boolean, 'home after login');
   assert.equal(await read(`window.fixture.requests.filter(call => call === 'POST /api/auth/login').length`), 1);
-  const picker = '[role="group"][aria-label="표시할 측정"]';
-  const modeChoice = mode => `${picker} button[aria-controls="dashboard-${mode === '상체' ? 'upper_body' : 'keyboard'}"]`;
-  const selectMode = mode => click(modeChoice(mode));
-  const modeButton = async (mode, action) => {
-    const button = `button[aria-label="${mode} ${action}"]`;
-    const visible = selector => read(`!!document.querySelector(${JSON.stringify(selector)})?.getClientRects().length`);
-    if (await visible(picker) && !(await visible(button))) await selectMode(mode);
-    await eventually(() => visible(button), Boolean, `${mode} ${action} is visible`);
-    await click(button);
-  };
-  const bounds = () => read(`Array.from(document.querySelectorAll('section[aria-label$="모니터링"]')).filter(card => card.getClientRects().length).map(card => {
-    const box = node => { const { left, top, width, height } = node.getBoundingClientRect(); return { left, top, width, height }; };
-    return [box(card), ...Array.from(card.children, box)];
-  })`);
-  async function symmetry(width, height) {
+  // Slack layout (2026-12-01): the sidebar's 측정 group holds both measurements on every page. Its buttons come first in
+  // the document, so a label finds the sidebar's control; a start there also opens that mode large on the home screen.
+  const modeButton = async (mode, action) => click(`button[aria-label="${mode} ${action}"]`);
+  const goHome = mode => click('.sb-mode-name', mode);
+  const barStatus = '.home-composer [role="status"]';
+  // 하나씩 보기: no page scroll in the app's window sizes (800×600 and up), the camera and the last 5 minutes keep room,
+  // and the control bar's buttons stay inside it. Narrower browser windows only must not scroll sideways.
+  async function homeFits(width, height) {
     await viewport(width, height);
-    const count = width < 768 ? 1 : 2;
-    const [upper, keyboard] = await eventually(bounds, lanes => lanes?.length === count && lanes.every(lane => lane.length === 5), `${count} measurement cards at ${width}×${height}`);
-    const main = await read(`(() => { const page = document.querySelector('main'); return [page.scrollHeight, page.clientHeight]; })()`);
-    assert.ok(main[0] <= main[1] + 1, `Dashboard scrolls at ${width}×${height}: ${main[0]} > ${main[1]}`);
-    const near = (a, b) => Math.abs(a - b) <= 1;
-    if (keyboard) {
-      assert.ok(near(upper[0].width, keyboard[0].width));
-      assert.ok(upper.every((row, index) => near(row.top, keyboard[index].top) && near(row.height, keyboard[index].height)),
-        `Asymmetric rows at ${width}×${height}: ${JSON.stringify([upper, keyboard])}`);
-      assert.ok(keyboard[0].left > upper[0].left);
-      assert.ok(upper[3].height >= 112 && upper[4].height >= 136,
-        `Camera and chart heights at ${width}×${height}: ${upper[3].height}, ${upper[4].height}`);
-    } else {
-      assert.ok(upper[3].height >= 88 && upper[4].height >= 96,
-        `Compact camera and chart heights at ${width}×${height}: ${upper[3].height}, ${upper[4].height}`);
-      const compact = await read(`(() => {
-        const pressed = document.querySelector(${JSON.stringify(`${picker} button[aria-pressed="true"]`)});
-        return { card: !!document.getElementById(pressed?.getAttribute('aria-controls'))?.getClientRects().length,
-          menu: document.querySelector('nav[aria-label="주 메뉴"]').getBoundingClientRect().top };
-      })()`);
-      assert.ok(compact.card && upper[0].top + upper[0].height <= compact.menu, `The selected card fits above navigation at ${width}×${height}`);
+    // The page measures itself after the resize (ResizeObserver) and then puts the pane beside or over the body.
+    await delay(250);
+    const layout = await eventually(() => read(`(() => {
+      const body = document.querySelector('.page-body');
+      const preview = document.querySelector('.home-focus > .monitoring-preview, .home-split .monitoring-preview');
+      const chart = document.querySelector('.home-trend, .home-split .dashboard-trend');
+      const bar = document.querySelector('.home-composer');
+      const box = bar?.getBoundingClientRect();
+      return { found: !!body && !!preview, scroll: body ? body.scrollHeight - body.clientHeight : 0, wide: document.documentElement.scrollWidth - innerWidth,
+        camera: preview?.getBoundingClientRect().height ?? 0, chart: chart?.getBoundingClientRect().height ?? 0,
+        bar: !bar || [...bar.querySelectorAll('button')].every(button => { const b = button.getBoundingClientRect(); return b.left >= box.left - 1 && b.right <= box.right + 1; }),
+        detail: bar ? [Math.round(box.left), Math.round(box.right), ...[...bar.querySelectorAll('button')].map(button => { const b = button.getBoundingClientRect(); return button.getAttribute('aria-label') + ':' + Math.round(b.left) + '-' + Math.round(b.right); })] : [] };
+    })()`), value => value.found && value.wide <= 0, `home without sideways scroll at ${width}×${height}`);
+    if (width >= 800 && height >= 600) {
+      assert.ok(layout.scroll <= 1, `Home scrolls at ${width}×${height}: ${layout.scroll}`);
+      assert.ok(layout.camera >= 140 && layout.chart >= 96, `Camera and chart heights at ${width}×${height}: ${layout.camera}, ${layout.chart}`);
     }
-    assert.equal(await read('document.documentElement.scrollWidth <= innerWidth'), true);
-    const actionsFit = await read(`Array.from(document.querySelectorAll('section[aria-label$="모니터링"] header')).filter(header => header.getClientRects().length).every(header => {
-      const { left, right } = header.getBoundingClientRect();
-      const buttons = Array.from(header.querySelectorAll('button'), button => button.getBoundingClientRect());
-      return buttons.every(button => button.left >= left && button.right <= right && Math.abs(button.top - buttons[0].top) <= 1);
-    })`);
-    assert.equal(actionsFit, true, `Measurement buttons fit on one line at ${width}×${height}`);
+    assert.equal(layout.bar, true, `Control bar buttons fit at ${width}×${height}: ${JSON.stringify(layout.detail)}`);
   }
-  await symmetry(800, 600);
-  await symmetry(320, 568);
+  // 나란히 보기 (시안 27): both columns the same width with rows that line up.
+  async function splitSymmetry(width, height) {
+    await viewport(width, height);
+    await delay(250);
+    const [upper, keyboard] = await eventually(() => read(`Array.from(document.querySelectorAll('.home-split > section')).map(card => {
+      const box = node => { const { left, top, width, height } = node.getBoundingClientRect(); return { left, top, width, height }; };
+      return [box(card), ...Array.from(card.children, box)];
+    })`), lanes => lanes?.length === 2 && lanes.every(lane => lane.length === 5), `two columns at ${width}×${height}`);
+    const near = (a, b) => Math.abs(a - b) <= 1;
+    assert.ok(near(upper[0].width, keyboard[0].width) && keyboard[0].left > upper[0].left);
+    assert.ok(upper.every((row, index) => near(row.top, keyboard[index].top) && near(row.height, keyboard[index].height)),
+      `Asymmetric rows at ${width}×${height}: ${JSON.stringify([upper, keyboard])}`);
+    assert.ok(upper[3].height >= 100 && upper[4].height >= 120, `Camera and chart heights at ${width}×${height}: ${upper[3].height}, ${upper[4].height}`);
+    const page = await read(`(() => { const body = document.querySelector('.page-body'); return body.scrollHeight - body.clientHeight; })()`);
+    assert.ok(page <= 1, `나란히 보기 scrolls at ${width}×${height}`);
+  }
+  await homeFits(800, 600);
+  await homeFits(320, 568);
   await modeButton('상체', '시작');
-  await text('section[aria-label="상체 모니터링"] [role="status"]', '모델 준비 중');
-  for (const [width, height] of [[800, 600], [784, 592], [768, 600], [950, 600], [1023, 630], [1100, 800], [1440, 600], [390, 700], [320, 568], [640, 448]]) {
-    await symmetry(width, height);
+  await text(barStatus, '모델 준비 중');
+  for (const [width, height] of [[800, 600], [784, 592], [950, 600], [1023, 630], [1100, 800], [1440, 600], [1440, 900], [390, 700], [320, 568], [640, 448]]) {
+    await homeFits(width, height);
   }
+  await viewport(1100, 800);
   await activate('상체 중지');
   await text('dialog[open]', '상체 측정이 종료되었습니다');
   assert.deepEqual(await read('captionCalls.at(-1)'), ['light', true]);
@@ -297,34 +296,38 @@ try {
   await key('Tab', 9);
   assert.equal(await focusedLabel(), '통계로 이동하기');
   await key('Tab', 9);
-  assert.equal(await focusedLabel(), '닫기');
+  assert.equal(await focusedLabel(), '창 닫기');
   await key('Escape', 27);
   assert.deepEqual(await read('captionCalls.at(-1)'), ['light', false]);
-  assert.equal(await focusedLabel(), '상체 시작', 'keyboard focus returns to the stopped card');
+  assert.equal(await focusedLabel(), '상체 시작', 'keyboard focus returns to the start button that replaced the stop button');
+  assert.equal(await read(`!!document.activeElement.closest('.app-sidebar')`), true, 'focus stays in the sidebar the stop came from');
   await modeButton('상체', '시작');
   await activate('상체 중지');
   await text('dialog[open]', '상체 측정이 종료되었습니다');
   await clickTopEdge('dialog[open] button', '통계로 이동하기');
   await text('h1', '통계');
-  await click('nav a', '학습');
+  await goHome('상체');
   await viewport(800, 600);
   await modeButton('키보드', '시작');
-  await text('section[aria-label="키보드 모니터링"] [role="status"]', '분석기 준비 중');
-  for (const width of [800, 950, 1024, 1100, 1440]) await symmetry(width, 600);
-  await modeButton('상체', '시작'); await symmetry(800, 600);
-  await symmetry(640, 448);
-  await read(`document.querySelector(${JSON.stringify(modeChoice('키보드'))}).focus()`);
-  await key('Enter', 13);
-  assert.equal(await read(`document.activeElement.getAttribute('aria-pressed')`), 'true');
-  await text(modeChoice('상체'), '모델 준비 중');
+  await text('.page-head h1', '키보드');
+  await text(barStatus, '분석기 준비 중');
+  for (const width of [800, 950, 1024, 1100, 1440]) await homeFits(width, 600);
+  await modeButton('상체', '시작'); await text('.page-head h1', '상체'); await homeFits(800, 600);
+  await homeFits(640, 448);
+  // The other mode sits in the right pane; at 800 px it opens over the body and starts closed.
+  await viewport(800, 600);
+  await eventually(() => read(`!document.querySelector('.page-pane')`), Boolean, 'the pane starts closed in a narrow window');
+  await click('button[aria-label="다른 측정 패널"]');
+  await text('.home-other', '분석기 준비 중');
   await modeButton('키보드', '일시정지');
-  await selectMode('상체');
-  await text(modeChoice('키보드'), '일시정지');
-  await symmetry(320, 568);
+  await text('.home-other [role="status"]', '일시정지');
+  await click('.page-pane button', '키보드 크게 보기');
+  await text('.page-head h1', '키보드');
+  await text(barStatus, '일시정지');
   await modeButton('키보드', '재개');
-  await text('section[aria-label="키보드 모니터링"] [role="status"]', '분석기 준비 중');
-  await symmetry(320, 568);
-  await modeButton('상체', '일시정지'); await symmetry(800, 600);
+  await text(barStatus, '분석기 준비 중');
+  await goHome('상체');
+  await modeButton('상체', '일시정지'); await homeFits(800, 600);
   await activate('상체 중지');
   await text('dialog[open]', '키보드 측정은 계속 진행 중입니다.');
   await key('Tab', 9);
@@ -333,31 +336,31 @@ try {
   await text('[role="group"][aria-label="기간"] [aria-pressed="true"]', '1일');
   await text('[role="tab"][aria-selected="true"]', '상체');
   assert.equal(await read(`document.activeElement === document.querySelector('[role="tab"][aria-selected="true"]')`), true);
-  await click('nav a', '학습');
-  await text('h1', '학습');
-  assert.equal(await read(`!!document.querySelector('button[aria-label="키보드 중지"]')`), true);
+  await goHome('키보드');
+  await text('.page-head h1', '키보드');
+  assert.equal(await read(`!!document.querySelector('.home-composer button[aria-label="키보드 중지"]')`), true);
   await modeButton('상체', '시작');
-  await viewport(320, 568);
-  await read(`location.hash = '/dashboard?mode=upper_body'`);
-  await text(modeChoice('키보드'), '분석기 준비 중');
-  await selectMode('상체');
+  // Windows notifications open a mode with ?mode=.
   await read(`location.hash = '/dashboard?mode=keyboard'`);
-  await eventually(() => read(`document.querySelector(${JSON.stringify(modeChoice('키보드'))}).getAttribute('aria-pressed')`), value => value === 'true', 'the measurement link selects its compact card');
+  await text('.page-head h1', '키보드');
   await read(`location.hash = '/dashboard?mode=upper_body'`);
+  await text('.page-head h1', '상체');
   await viewport(1100, 800);
   await activate('키보드 중지');
   await text('dialog[open]', '상체 측정은 계속 진행 중입니다.');
-  await viewport(320, 568);
+  await viewport(800, 600);
   await key('Enter', 13);
   assert.equal(await focusedLabel(), '키보드 시작', 'the closed dialog returns focus after a resize');
-  console.log('The dashboard fits without scrolling in wide and compact windows, and switching cards preserves each measurement.');
+  console.log('The home screen fits the app windows without scrolling, the sidebar controls both measurements and stops end in one popup.');
 
   await viewport(1100, 800);
   await page('/tests/monitoring-layout.html');
   await modeButton('상체', '시작'); await modeButton('키보드', '시작');
+  await click('button', '나란히 보기');
   await eventually(() => read('document.querySelectorAll(".recharts-line-curve").length'), n => n === 3, 'three live plot lines');
+  for (const [width, height] of [[800, 600], [1100, 800], [1440, 900]]) await splitSymmetry(width, height);
   for (const [width, height] of [[320, 568], [390, 844]]) {
-    await symmetry(width, height);
+    await viewport(width, height);
     const card = 'section[aria-label="상체 모니터링"]';
     await text(card, '100');
     await text(card, '추정 CVA');
@@ -379,18 +382,10 @@ try {
   }
   await viewport(320, 568);
   await screen('review-dashboard-320');
-  await selectMode('키보드');
-  await symmetry(320, 568);
-  await eventually(() => read('document.querySelectorAll("#dashboard-keyboard .recharts-line-curve").length'), n => n === 1, 'compact keyboard plot');
-  await screen('review-dashboard-keyboard-320');
-  await selectMode('상체');
-  await symmetry(640, 448);
-  await screen('review-dashboard-640');
   await read(`document.documentElement.classList.add('dark-theme')`);
-  await symmetry(320, 568);
   await screen('review-dashboard-320-dark');
   await read(`document.documentElement.classList.remove('dark-theme')`);
-  await symmetry(800, 600);
+  await splitSymmetry(800, 600);
   await screen('07-compact-dashboard');
   await viewport(1100, 800);
   const expectedTicks = ['5분 전', '4분 전', '3분 전', '2분 전', '1분 전', '최근'];
@@ -405,6 +400,7 @@ try {
   for (const value of ['4분 55초', '78', '91', '14.7']) assert.ok(completion.includes(value));
   await screen('02-completion-summary');
 
+  // A start from the sidebar opens that mode large (하나씩 보기), so the checks below read the upper body's control bar.
   for (const [phase, status, message] of [
     ['calibrating', '기준 자세 수집', '기준 자세를 기록하고 있어요'],
     ['error', '분석 오류', '카메라·분석 연결을 확인한 뒤'],
@@ -412,18 +408,20 @@ try {
     await page(`/tests/monitoring-layout.html?posture=${phase}`);
     await eventually(() => read(`location.search === '?posture=${phase}' && !!document.querySelector('button[aria-label="상체 시작"]')`),
       Boolean, `posture ${phase} fixture is ready`);
-    await modeButton('상체', '시작'); await modeButton('키보드', '시작');
-    const statusSelector = 'section[aria-label="상체 모니터링"] header [role="status"]';
+    await modeButton('키보드', '시작'); await modeButton('상체', '시작');
+    await text('.page-head h1', '상체');
+    const statusSelector = '.home-composer [role="status"]';
     await text(statusSelector, status);
     const guide = '[aria-label="상체 측정 안내"]';
     await text(guide, message);
     if (phase === 'calibrating') await text(guide, '깜빡임 보정');
     for (const [width, height] of [[320, 568], [390, 844], [640, 448], [800, 600], [1100, 800]]) {
-      await symmetry(width, height);
-      assert.ok(await read(`(() => {
+      await viewport(width, height);
+      await delay(250);
+      assert.ok(await eventually(() => read(`(() => {
         const label = document.querySelector(${JSON.stringify(statusSelector)});
         return label.scrollWidth <= label.clientWidth + 1;
-      })()`), `posture ${phase} label fits at ${width}×${height}`);
+      })()`), Boolean, `posture ${phase} label fits at ${width}×${height}`));
       const guideOffset = await read(`(() => {
         const band = document.querySelector(${JSON.stringify(guide)});
         return band.getBoundingClientRect().top - band.parentElement.getBoundingClientRect().top;
@@ -514,7 +512,9 @@ try {
   await text('[role="group"][aria-label="기간"] [aria-pressed="true"]', '30일');
   await click('nav a', '학습이력');
   await text('h1', '학습이력');
-  const historyList = 'section[aria-label$="기록"]:has(ol)';
+  // 주간 lists every day of the week under its line (2026-12-01); the detail opens in the right pane.
+  const historyList = '[data-scroll-root] section[id^="history-day-"]';
+  const detailPane = 'aside[aria-label="기록 상세 패널"]';
   await click(historyList + ' ol button', '상체');
   await text('section[aria-label="기록 상세"]', '분별 기록');
   await expectMinuteGap('분별 목·좌우 균형 점수');
@@ -522,20 +522,26 @@ try {
   const history = await read(`(() => {
     const list = document.querySelector('${historyList}');
     return [list.innerText, document.querySelector('section[aria-label="기록 상세"]').innerText,
-      list.clientWidth, document.querySelector('section[aria-label="기록 상세"]').clientWidth, document.querySelector('main header').innerText];
+      list.getBoundingClientRect().right, document.querySelector('${detailPane}').getBoundingClientRect().left, document.querySelector('.page-head').innerText];
   })()`);
   assert.match(history[0], /목 82.*깜빡임 16회\/분/);
   assert.equal(await read(`[...document.querySelectorAll('${historyList} ol button')].filter(button => button.textContent.includes('상체')).length`), 1);
   assert.doesNotMatch(history[1], /정상\s*종료/);
-  assert.ok(history[3] > history[2] * 2);
+  assert.ok(history[3] >= history[2], 'the detail pane sits beside the records at 1100×800');
   assert.doesNotMatch(history[4], /7일 통계/);
-  await click('nav a', '설정');
-  await text('h1', '설정');
+  // 환경설정 is a window over the page with one group at a time (2026-12-01).
+  const openSettings = async group => {
+    if (!await read(`!!document.querySelector('dialog[open].settings-window')`)) await click('nav button', '환경설정');
+    await click('.settings-nav button', group);
+  };
+  const closeSettings = () => click('button[aria-label="환경설정 닫기"]');
+  await openSettings('알림');
   const alertSettings = await text('section[aria-label="알림"]', '알림 켜기');
   assert.doesNotMatch(alertSettings, /반복 알림|알림 테스트|다른 앱 사용 중|Windows 알림/);
   assert.equal(await read(`!!document.querySelector('section[aria-label="상체 측정 기준"]')`), false);
   await click('section[aria-label="알림"] [role="switch"]');
   assert.equal(await read(`localStorage.getItem('postureAI.notifications')`), 'off');
+  await closeSettings();
 
   const noHorizontal = async (width, height) => {
     await viewport(width, height);
@@ -544,13 +550,10 @@ try {
     size => size.content <= size.viewport + 1 && size.doc <= size.available, `horizontal fit at ${width}×${height}`);
   };
   await noHorizontal(320, 568);
-  assert.deepEqual(await read(`[...document.querySelectorAll('nav > a')].map(el => el.innerText)`),
-    ['학습', '통계', '학습이력', 'AI 총평', '설정']);
-  await read(`document.querySelector('nav summary').focus()`);
-  assert.equal(await read('document.activeElement.tagName'), 'SUMMARY');
-  await key('Space', 32);
-  await text('nav details[open]', '로그아웃');
-  await read(`document.querySelector('nav details').open = false`);
+  // A browser window narrower than the app's 800 px keeps the sidebar as a rail of icons with names.
+  assert.deepEqual(await read(`[...document.querySelectorAll('nav .sb-item')].map(el => el.innerText.trim())`),
+    ['학습이력', '통계', 'AI 총평', '환경설정', '로그아웃']);
+  assert.equal(await read(`document.querySelector('.app-sidebar').getBoundingClientRect().width`), 64);
   await click('nav a', '통계');
   for (const days of [7, 30]) {
     await click('[aria-label="기간"] button', `${days}일`);
@@ -571,7 +574,7 @@ try {
   const activePanel = await read(`document.querySelector('[role="tab"][aria-selected="true"]').getAttribute('aria-controls')`);
   const dateSelect = `#${activePanel} select`;
   const link = `#${activePanel} a[href^="#/history"]`;
-  const calendarDate = '[aria-label="달력"] button[aria-pressed="true"]';
+  const calendarDate = '[aria-label="주간 날짜"] button[aria-pressed="true"]';
   const calendarLabel = () => read(`document.querySelector(${JSON.stringify(calendarDate)})?.getAttribute('aria-label')`);
   async function openHistoryByKeyboard(days, priorDay = false) {
     await click('[aria-label="기간"] button', `${days}일`);
@@ -605,7 +608,7 @@ try {
   await click('nav a', '통계');
   await openHistoryByKeyboard(30);
   await click(historyList + ' ol button', '상체');
-  await text('[aria-label="기록 상세"]', '종료 미확인');
+  await text(detailPane, '종료 미확인');
   await click('[aria-label="달력 보기"] button', '월간');
   await noHorizontal(320, 568);
   await screen('review-history-320');
@@ -616,14 +619,14 @@ try {
   await eventually(() => read(`typeof window.fixture.finishHistoryPage === 'function'`), Boolean, 'the second history page is pending');
   await text('main [role="status"]', '상체 기록을 불러오는 중이에요');
   await click(historyList + ' button', '상체');
-  await text('[aria-label="기록 상세"]', '상체');
+  await text(detailPane, '상체');
   await read(`window.fixture.finishHistoryPage(503); delete window.fixture.finishHistoryPage`);
   await text('[role="alert"]', '상체 기록 일부를 불러오지 못했어요');
-  await text('[aria-label="기록 상세"]', '상체');
+  await text(detailPane, '상체');
   assert.equal(await read(`document.querySelector('${historyList} button[aria-pressed="true"]').textContent.includes('상체')`), true);
   await click('[role="alert"] button', '다시 시도');
   await eventually(() => read(`typeof window.fixture.finishHistoryPage === 'function'`), Boolean, 'the retried second history page is pending');
-  await text('[aria-label="기록 상세"]', '상체');
+  await text(detailPane, '상체');
   await read(`window.fixture.finishHistoryPage(200)`);
   await eventually(() => read(`!document.querySelector('main [role="alert"]') && document.querySelector('${historyList} button[aria-pressed="true"]').textContent.includes('깜빡임')`),
     Boolean, 'the remaining page adds the eye record to the selected camera run');
@@ -637,20 +640,21 @@ try {
   await read(`window.fixture.failures = ['GET /api/records/history']; window.fixture.requests = []`);
   await click('nav a', '학습이력');
   await text('[role="alert"]', '상체 기록을 불러오지 못했어요');
-  await text('[aria-label="기록 상세"]', '키보드');
+  // In this narrow window the detail pane opens on demand; the keyboard record is the one chosen.
+  await text(historyList + ' button[aria-pressed="true"]', '키보드');
   const keyboardRequests = `window.fixture.requests.filter(path => path === 'GET /api/records/keyboard').length`;
   const keyboardBeforeRetry = await read(keyboardRequests);
   await read(`window.fixture.failures = []`);
   await click('[role="alert"] button', '다시 시도');
-  await text('section[aria-label$="기록"]:has(ol)', '상체');
+  await text(historyList, '상체');
   assert.equal(await read(keyboardRequests), keyboardBeforeRetry);
   await click('nav a', '통계');
   await read(`window.fixture.failures = ['GET /api/records/keyboard']`);
   await click('nav a', '학습이력');
   await text('[role="alert"]', '키보드 기록을 불러오지 못했어요');
-  await text('section[aria-label$="기록"]:has(ol)', '상체');
+  await text(historyList, '상체');
   await read(`window.fixture.failures = ['GET /api/auth/me']`);
-  await click('nav a', '설정');
+  await openSettings('비밀번호 · 이메일');
   await text('section[aria-label="비밀번호 · 이메일"]', '이메일 조회 실패');
   assert.equal(await read(`[...document.querySelectorAll('section[aria-label="비밀번호 · 이메일"] button')].find(b => b.textContent.includes('재설정')).disabled`), true);
   await read(`window.fixture.failures = []`);
@@ -660,24 +664,34 @@ try {
     if (key === 'postureAI.notifications') throw new DOMException('fixture quota', 'QuotaExceededError');
     return window.fixture.storeOriginal.call(this, key, value);
   }`);
+  await openSettings('알림');
   await click('section[aria-label="알림"] [role="switch"]');
-  await text('[role="alert"]', '설정을 저장하지 못했어요');
+  await text('.settings-window [role="alert"]', '설정을 저장하지 못했어요');
   assert.equal(await read(`localStorage.getItem('postureAI.notifications')`), 'off');
   assert.equal(await read(`document.querySelector('section[aria-label="알림"] [role="switch"]').getAttribute('aria-checked')`), 'false');
   await read(`Storage.prototype.setItem = window.fixture.storeOriginal`);
+  await closeSettings();
   await viewport(1100, 800);
 
   await click('nav a', 'AI 총평');
   const generation = () => click('section[aria-label="선택한 날짜의 측정 기록"] button', '총평 받기');
   const { today: reviewToday, prior: reviewPrior } = await read('fixture.reviewDates');
   const rangeKey = `${reviewPrior}:${reviewToday}`;
+  // The month calendar opens above the records to send (2026-12-01) and closes once a range is chosen.
+  const openPicker = async () => {
+    if (!await read(`!!document.querySelector('[aria-label="총평 날짜 고르기"]')`)) await click('button[aria-haspopup="dialog"]');
+    await eventually(() => read(`!!document.querySelector('[aria-label="총평 날짜 고르기"] [aria-label="달력"]')`), Boolean, 'the review calendar is open');
+  };
   const selectReviewDate = async date => {
+    await openPicker();
     const [, month, day] = date.split('-').map(Number);
     const selector = `[aria-label="달력"] button[aria-label^="${month}월 ${day}일 ("]`;
     if (!await read(`!!document.querySelector(${JSON.stringify(selector)})`)) {
       await activate(date === reviewToday ? '다음 기간' : '이전 기간');
     }
     await click(selector);
+    // The chosen date reaches the address in a router transition; the records to send follow it.
+    await delay(400);
   };
   const pendingReview = key => eventually(() => read(`typeof fixture.reviews[${JSON.stringify(key)}] === 'function'`), Boolean, `review request ${key}`);
   const resolveReview = (key, body, status = 200) => read(`fixture.reviews[${JSON.stringify(key)}](Response.json(${JSON.stringify(body)}, { status: ${status} }))`);
@@ -695,8 +709,11 @@ try {
   await selectReviewDate(reviewToday);
   await text('main', '종료일을 선택하거나');
   await selectReviewDate(reviewPrior);
+  await eventually(() => read(`!document.querySelector('[aria-label="총평 날짜 고르기"]')`), Boolean, 'the calendar closes after the second date');
   if (reviewPrior.slice(0, 7) === reviewToday.slice(0, 7)) {
-    await eventually(() => read(`document.querySelectorAll('${calendarDate}').length`), n => n === 3, 'all dates of the selected range are highlighted');
+    await openPicker();
+    await eventually(() => read(`document.querySelectorAll('[aria-label="달력"] button[aria-pressed="true"]').length`), n => n === 3, 'all dates of the selected range are highlighted');
+    await key('Escape', 27);
   }
   await generation(); await pendingReview(rangeKey);
   assert.deepEqual(await read(`(() => { const review = fixture.reviewBodies[${JSON.stringify(rangeKey)}]; return [review.from, review.to, review.days.map(day => day.date)]; })()`),
@@ -728,25 +745,28 @@ try {
   await typeAddress('다른동네'); await click(`${hospitals} button`, '찾기'); await text(hospitals, '다른동네 병원');
   await click(hospitals + ' button', '안과'); await text(hospitals, '안과를 찾지 못했어요');
 
-  await click('nav a', '학습');
+  await goHome('상체');
   await modeButton('상체', '시작'); await modeButton('키보드', '시작');
-  await click('nav a', '설정'); await click('button', '통계 삭제');
-  await text('dialog[open]', 'moti 계정');
+  await openSettings('데이터 관리'); await click('button', '통계 삭제');
+  const notice = 'dialog[role="alertdialog"]';
+  await text(notice, 'moti 계정');
   await click('dialog button', '유지하기');
   assert.equal(await read('window.fixture.deleteCount'), 0);
   await read(`window.fixture.failures = ['DELETE /api/records']`);
   await click('button', '통계 삭제'); await click('dialog button', '삭제하기');
-  await text('dialog[open]', '이 시험의 요청이 실패했습니다.');
+  await text(notice, '이 시험의 요청이 실패했습니다.');
   await click('dialog button', '좋아요');
-  await click('nav a', '학습');
-  await eventually(() => read(`document.querySelectorAll('button[aria-label$=" 중지"]').length`), count => count === 2, 'both measurements stay active after failed deletion');
-  await click('nav a', '설정');
+  await closeSettings();
+  await goHome('상체');
+  await eventually(() => read(`document.querySelectorAll('.app-sidebar button[aria-label$=" 중지"]').length`), count => count === 2, 'both measurements stay active after failed deletion');
+  await openSettings('데이터 관리');
   await read(`window.fixture.failures = []`);
   await click('button', '통계 삭제'); await click('dialog button', '삭제하기');
-  await text('dialog[open]', '삭제 완료');
+  await text(notice, '삭제 완료');
   await click('dialog button', '좋아요');
-  await click('nav a', '학습');
-  await eventually(() => read(`document.querySelectorAll('button[aria-label$=" 시작"]').length`), count => count === 2, 'deletion ends both measurements');
+  await closeSettings();
+  await goHome('상체');
+  await eventually(() => read(`document.querySelectorAll('.app-sidebar button[aria-label$=" 시작"]').length`), count => count === 2, 'deletion ends both measurements');
   assert.equal(await read('window.fixture.deleteCount'), 1);
   await read(`window.fixture.failures = ['POST /api/records/posture']`);
   await modeButton('상체', '시작');
@@ -755,7 +775,7 @@ try {
   await read(`window.fixture.failures = []`);
   await click('[data-recording-status] button', '저장 재시도');
   await eventually(() => read(`!document.querySelector('[data-recording-status]')`), Boolean, 'save retry clears the banner in statistics');
-  await click('nav a', '학습');
+  await goHome('상체');
   await modeButton('상체', '중지');
   await click('dialog[open] button', '닫기');
   await read(`Object.defineProperty(navigator.mediaDevices, 'getUserMedia', { configurable: true, value: async () => {

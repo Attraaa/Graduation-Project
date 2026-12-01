@@ -49,3 +49,9 @@ export function monthDayText(date: string) {
   const [, month, day] = parts(date);
   return `${month}월 ${day}일`;
 }
+
+/** "11월 28일 금요일 · 오늘", the line between days in 학습이력. */
+export function dayHeading(date: string, today: string) {
+  const [, month, day] = parts(date);
+  return `${month}월 ${day}일 ${weekday(date)}요일${date === today ? ' · 오늘' : ''}`;
+}

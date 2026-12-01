@@ -1,15 +1,16 @@
-export const CARD = 'rounded-2xl border border-border bg-surface p-4';
+/** A bordered block on a statistics or review page (styles/ui.css). */
+export const CARD = 'ui-block';
 
 export interface LegendItem { key: string; name: string; color: string; dashed?: boolean }
 
 export function CardTitle({ title }: { title: string }) {
-  return <h3 className="mb-2 font-bold text-heading">{title}</h3>;
+  return <h3 className="mb-2 text-sm font-extrabold text-heading">{title}</h3>;
 }
 
 export function ChartHeader({ title, legend }: { title: string; legend: LegendItem[] }) {
   return (
     <div className="flex flex-wrap items-center justify-between gap-2">
-      <h3 className="font-bold text-heading">{title}</h3>
+      <h3 className="text-sm font-extrabold text-heading">{title}</h3>
       <ul className="flex flex-wrap items-center gap-3 text-xs text-muted">
         {legend.map(item => (
           <li key={item.key} className="flex items-center gap-1">
@@ -24,7 +25,7 @@ export function ChartHeader({ title, legend }: { title: string; legend: LegendIt
 }
 
 export function EmptyChart({ text = '이 기간에 측정한 기록이 없어요' }: { text?: string }) {
-  return <p className="flex h-72 items-center justify-center px-4 text-center text-sm text-muted">{text}</p>;
+  return <p className="flex h-64 items-center justify-center px-4 text-center text-sm text-muted">{text}</p>;
 }
 
 export function Waiting() {
@@ -32,7 +33,5 @@ export function Waiting() {
 }
 
 export function HistoryLink({ onClick, text = '학습이력에서 보기 →' }: { onClick: () => void; text?: string }) {
-  return (
-    <button type="button" onClick={onClick} className="mt-3 text-sm font-semibold text-secondary-text hover:underline">{text}</button>
-  );
+  return <button type="button" onClick={onClick} className="ui-link mt-3 text-sm">{text}</button>;
 }

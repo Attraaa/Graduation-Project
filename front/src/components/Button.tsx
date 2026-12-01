@@ -1,39 +1,19 @@
-import React from 'react';
+import type React from 'react';
 
 type ButtonProps = React.ButtonHTMLAttributes<HTMLButtonElement> & {
-  variant?: 'primary' | 'secondary' | 'danger' | 'warning' | 'outline';
+  /** default: bordered; primary: the main action (green); go: start/resume (soft green); stop: red text; danger: red fill. */
+  variant?: 'default' | 'primary' | 'go' | 'stop' | 'danger' | 'ghost';
+  size?: 'sm' | 'md' | 'lg' | 'big';
   fullWidth?: boolean;
 };
 
-const Button = ({ children, variant = 'primary', fullWidth = false, className = '', ...props }: ButtonProps) => {
-  let variantClass = '';
-  
-  switch (variant) {
-    case 'primary':
-      variantClass = 'btn-primary';
-      break;
-    case 'secondary':
-      variantClass = 'btn-secondary';
-      break;
-    case 'danger':
-      variantClass = 'btn-danger';
-      break;
-    case 'warning':
-      variantClass = 'btn-warning';
-      break;
-    case 'outline':
-      variantClass = 'border-b-2 bg-surface text-heading border-border hover:bg-surface-muted hover:border-border-strong';
-      break;
-  }
+const SIZE = { sm: ' is-sm', md: '', lg: ' is-lg', big: ' is-big' };
 
-  return (
-    <button
-      className={`btn-duo px-4 py-3 ${variantClass} ${fullWidth ? 'w-full' : ''} ${className}`}
-      {...props}
-    >
-      {children}
-    </button>
-  );
-};
+/** The shared button (styles/ui.css `.ui-btn`). */
+const Button = ({ children, variant = 'default', size = 'md', fullWidth = false, className = '', type = 'button', ...props }: ButtonProps) => (
+  <button type={type} className={`ui-btn${variant === 'default' ? '' : ` is-${variant}`}${SIZE[size]}${fullWidth ? ' is-wide' : ''} ${className}`} {...props}>
+    {children}
+  </button>
+);
 
 export default Button;

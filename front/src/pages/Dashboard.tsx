@@ -1,70 +1,95 @@
-import { useRef, useState } from 'react';
+import { Columns2, Square } from 'lucide-react';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { KeyboardCard, UpperCard } from '../features/dashboard/ModeCards';
+import Page from '../components/layout/Page';
+import { usePane } from '../components/layout/pane';
+import { CameraButton, KeyboardCard, ModeIcon, ModeMetrics, RecaptureButton, UpperCard } from '../features/dashboard/ModeCards';
+import { homeFocus, homePath, setHomeLayout, useHomeLayout } from '../features/dashboard/homeView';
+import CameraGuidance from '../features/posture/CameraGuidance';
+import KeyboardGuidance from '../features/session/KeyboardGuidance';
 import LiveScoreChart from '../features/session/LiveScoreChart';
-import MeasurementEndedDialog from '../features/session/MeasurementEndedDialog';
+import MonitoringPreview from '../features/session/MonitoringPreview';
+import SessionActions from '../features/session/SessionActions';
+import SessionStatus from '../features/session/SessionStatus';
+import { useEndMeasurement } from '../features/session/measurementEndContext';
 import { useMonitoring } from '../features/session/monitoringContext';
-import { modeName, otherMode, statisticsTarget, type MonitoringMode } from '../features/session/modes';
-import { measurementSummary, type MeasurementSummary } from '../features/session/measurementSummary';
-import { sessionLabel } from '../features/session/presentation';
+import { modeName, otherMode, type MonitoringMode } from '../features/session/modes';
 import '../features/dashboard/dashboard.css';
 
-/**
- * 학습(시안 27): 상체·키보드를 두 열로 나누고 열마다 지금 점수, 카메라 화면, 최근 5분 그래프를 모읍니다.
- * 지난 점수는 통계(날짜별·시간대별, 이탈 시간대), 하루 기록은 학습이력에 있습니다.
- */
-const MODES = ['upper_body', 'keyboard'] as const;
-const CARD_LAYOUT = 'dashboard-card md:row-span-4 md:grid md:grid-rows-subgrid';
+const SUB = { upper_body: '목 · 좌우 균형 · 깜빡임', keyboard: '권장 손가락 판정' };
+const Guidance = ({ mode }: { mode: MonitoringMode }) => mode === 'upper_body' ? <CameraGuidance /> : <KeyboardGuidance />;
 
-const Dashboard = () => {
-  const monitoring = useMonitoring();
-  const { upper, keyboard } = monitoring;
-  const navigate = useNavigate();
-  const location = useLocation();
-  const cards = useRef<HTMLDivElement>(null);
-  const [ended, setEnded] = useState<{ mode: MonitoringMode; summary: MeasurementSummary } | null>(null);
-  const [selection, setSelection] = useState<{ location: typeof location; mode: MonitoringMode }>();
-  const requested = new URLSearchParams(location.search).get('mode');
-  const requestedMode = MODES.find(mode => mode === requested);
-  const activeMode = keyboard.controls.isRunning && !upper.controls.isRunning ? 'keyboard' : 'upper_body';
-  const visible = selection?.location === location ? selection.mode : requestedMode ?? activeMode;
-  const show = (mode: MonitoringMode) => setSelection({ location, mode });
-  const stop = (mode: MonitoringMode) => {
-    const { controls } = mode === 'upper_body' ? upper : keyboard;
-    if (!controls.getState().running) return;
-    show(mode);
-    setEnded({ mode, summary: measurementSummary(monitoring, mode, controls.stop()) });
-  };
-  const remaining = ended?.mode === 'upper_body' ? keyboard.controls : upper.controls;
-  return (
-    <div className="flex h-full flex-col gap-2">
-      <h1 className="sr-only">학습</h1>
-      <div role="group" aria-label="표시할 측정" className="grid shrink-0 grid-cols-2 gap-1 rounded-xl border border-border bg-surface-muted p-1 md:hidden">
-        {MODES.map(mode => {
-          const { controls, snapshot } = mode === 'upper_body' ? upper : keyboard;
-          const selected = visible === mode;
-          const panel = `dashboard-${mode}`;
-          return <button key={mode} type="button" aria-label={modeName(mode)} aria-pressed={selected} aria-controls={panel}
-            aria-describedby={selected ? undefined : `${panel}-state`} onClick={() => show(mode)}
-            className={`flex min-h-9 min-w-0 items-center justify-between gap-1.5 rounded-lg border px-2 text-heading ${selected ? 'border-border bg-surface shadow-sm' : 'border-transparent hover:bg-nav-active'}`}>
-            <span className="flex shrink-0 items-center gap-1.5 whitespace-nowrap text-sm font-bold">
-              <span aria-hidden="true" className={`size-1.5 rounded-full ${mode === 'upper_body' ? 'bg-mode-upper' : 'bg-mode-keyboard'}`} />{modeName(mode)}
-            </span>
-            {!selected && <span id={`${panel}-state`} className="break-keep text-right text-[11px] leading-tight text-muted">{sessionLabel(controls, snapshot.phase)}</span>}
-          </button>;
-        })}
-      </div>
-      <div ref={cards} className="grid min-h-0 flex-1 grid-cols-1 md:grid-cols-2 md:grid-rows-[auto_auto_minmax(7rem,1.2fr)_minmax(8.5rem,1fr)] md:gap-x-3.5">
-        <UpperCard className={CARD_LAYOUT} compactVisible={visible === 'upper_body'} onStop={stop} chart={<LiveScoreChart points={upper.trend} />} />
-        <KeyboardCard className={CARD_LAYOUT} compactVisible={visible === 'keyboard'} onStop={stop} chart={<LiveScoreChart points={keyboard.trend} keyboard />} />
-      </div>
-      {ended && <MeasurementEndedDialog mode={ended.mode} summary={ended.summary}
-        remaining={remaining.isRunning ? { mode: otherMode(ended.mode), paused: remaining.isPaused } : null}
-        onClose={() => setEnded(null)}
-        returnFocus={() => cards.current?.querySelector<HTMLButtonElement>(`#dashboard-${ended.mode} [data-session-start]:not(:disabled)`) ?? null}
-        onStatistics={() => navigate(statisticsTarget(ended.mode), { state: { focusStatisticsTab: true } })} />}
+/**
+ * The bar at the bottom of 하나씩 보기, where Slack has its message box: state and time (the header names the mode), then
+ * the controls. When the window is narrow the buttons move to a second line instead of cutting the state short.
+ */
+function ControlBar({ mode }: { mode: MonitoringMode }) {
+  const end = useEndMeasurement();
+  return <div className="home-composer @container/monitor">
+    <div className="home-composer-state"><SessionStatus modeId={mode} /></div>
+    <div className="home-composer-actions">
+      <SessionActions modeId={mode} onStop={end} />
+      <RecaptureButton mode={mode} />
     </div>
-  );
+  </div>;
+}
+
+/** The other mode in the right pane: its state, controls, a small camera view and its numbers. */
+function OtherMode({ mode }: { mode: MonitoringMode }) {
+  const navigate = useNavigate();
+  const end = useEndMeasurement();
+  const name = modeName(mode);
+  return <>
+    <section id={`dashboard-${mode}`} aria-label={`${name} 모니터링`} className={`home-other @container/monitor${mode === 'keyboard' ? ' is-keyboard' : ''}`}>
+      <header>
+        <b><i aria-hidden="true" />{name}</b>
+        <SessionStatus modeId={mode} />
+        <div><SessionActions modeId={mode} onStop={end} /></div>
+      </header>
+      <MonitoringPreview modeId={mode}><Guidance mode={mode} /></MonitoringPreview>
+      <div className="home-other-metrics @container"><ModeMetrics mode={mode} /></div>
+    </section>
+    <button type="button" className="ui-btn is-wide" onClick={() => navigate(homePath(mode))}>{name} 크게 보기</button>
+  </>;
+}
+
+/**
+ * 학습(홈), Slack layout (2026-12-01). 하나씩 보기: the chosen mode large (camera, scores, the last 5 minutes) with its
+ * controls in the bottom bar and the other mode in the right pane. 나란히 보기: both modes in two columns (시안 27).
+ * Past scores are in 통계 and each day's records in 학습이력.
+ */
+const Dashboard = () => {
+  const { upper, keyboard } = useMonitoring();
+  const { search } = useLocation();
+  const end = useEndMeasurement();
+  const layout = useHomeLayout();
+  const pane = usePane('home');
+  if (layout === 'split') {
+    return <Page title="나란히 보기" icon={<Columns2 size={17} />} sub="상체와 키보드를 같은 크기로" fixed
+      actions={<button type="button" className="ui-btn" onClick={() => setHomeLayout('focus')}><Square size={14} />하나씩 보기</button>}>
+      <h2 className="sr-only">학습</h2>
+      <div className="home-split">
+        <UpperCard className="dashboard-card" onStop={end} chart={<LiveScoreChart points={upper.trend} />} />
+        <KeyboardCard className="dashboard-card" onStop={end} chart={<LiveScoreChart points={keyboard.trend} keyboard />} />
+      </div>
+    </Page>;
+  }
+  const mode = homeFocus(search, upper.controls.isRunning, keyboard.controls.isRunning);
+  const other = otherMode(mode);
+  const session = mode === 'upper_body' ? upper : keyboard;
+  const otherRunning = (other === 'upper_body' ? upper : keyboard).controls.isRunning;
+  return <Page title={modeName(mode)} icon={<ModeIcon mode={mode} size={17} />} sub={SUB[mode]} fixed
+    actions={<>
+      <button type="button" className="ui-btn" onClick={() => setHomeLayout('split')}><Columns2 size={15} />나란히 보기</button>
+      <CameraButton mode={mode} collapse={false} />
+    </>}
+    pane={{ state: pane, label: '다른 측정 패널', title: otherRunning ? '함께 측정 중' : '다른 측정', children: <OtherMode mode={other} /> }}
+    foot={<ControlBar mode={mode} />}>
+    <section id={`dashboard-${mode}`} aria-label={`${modeName(mode)} 모니터링`} className="home-focus">
+      <MonitoringPreview modeId={mode} fitHeight><Guidance mode={mode} /></MonitoringPreview>
+      <div className="home-scores @container"><ModeMetrics mode={mode} /></div>
+      <div className="home-trend"><LiveScoreChart points={session.trend} keyboard={mode === 'keyboard'} /></div>
+    </section>
+  </Page>;
 };
 
 export default Dashboard;

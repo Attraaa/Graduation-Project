@@ -6,16 +6,19 @@ import type { LegendItem } from './parts';
 
 /**
  * Daily chart shared by the statistics tabs. Dots only on days with values and empty days are joined
- * (dashboard rule); days without this tab's records get a faded date. Clicking a day opens it in history.
+ * (dashboard rule); days without this tab's records get a faded date. Clicking a day, or choosing it in the list
+ * under the chart, shows it in the page's right pane (2026-12-01); the pane links to its history.
  */
 export default function DailyChart({ label, data, lines, today, domain, ticks, faded, detail, onSelectDate, selectedDate, unit }: {
   label: string; data: Record<string, string | number | null>[]; lines: LegendItem[]; today: string;
   domain: [number, number]; ticks?: number[]; faded: Set<string>;
-  detail: (date: string) => ReactNode; onSelectDate: (date: string) => void; selectedDate?: string; unit?: string;
+  /** `open` is false for the list under the chart: it changes the day without opening the pane over the page. */
+  detail: (date: string) => ReactNode; onSelectDate: (date: string, open?: boolean) => void; selectedDate?: string; unit?: string;
 }) {
   const [picked, setPicked] = useState('');
   const dates = unit ? data.filter(row => typeof row.date === 'string') : [];
-  const selection = dates.find(row => row.date === picked) ?? dates.findLast(row => !faded.has(String(row.date))) ?? dates.at(-1);
+  const chosen = selectedDate ?? picked;
+  const selection = dates.find(row => row.date === chosen) ?? dates.findLast(row => !faded.has(String(row.date))) ?? dates.at(-1);
   const marker = selectedDate ?? (selection && String(selection.date));
   return (
     <>
@@ -46,7 +49,7 @@ export default function DailyChart({ label, data, lines, today, domain, ticks, f
       </ResponsiveContainer>
     </div>
     {selection && <TrendSelection label="날짜" options={dates.map(row => ({ value: String(row.date), label: longDate(String(row.date)) }))}
-      value={String(selection.date)} onChange={setPicked} date={String(selection.date)}>
+      value={String(selection.date)} onChange={date => { setPicked(date); onSelectDate(date, false); }} date={String(selection.date)}>
       {lines.map(line => {
         const value = selection[line.key];
         return <span key={line.key}>{line.name} <b className="text-heading">{typeof value === 'number' ? `${Math.round(value)}${unit}` : '—'}</b></span>;

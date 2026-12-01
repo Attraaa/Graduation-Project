@@ -1,7 +1,11 @@
 import { useLayoutEffect, useRef, type ReactNode } from 'react';
 import { MODAL_VISIBILITY_EVENT } from './modalEvents';
 
-/** Native modal isolation also covers keyboard focus and nested dialogs. */
+/**
+ * Native modal isolation also covers keyboard focus and nested dialogs. A window opened from inside another one
+ * (환경설정 → 이메일 변경) handles its own Escape and Tab; React passes those events on to the outer window, which
+ * ignores what is not its own.
+ */
 export default function ModalFrame({ children, onDismiss, returnFocus, className = '', ...label }: {
   children: ReactNode;
   onDismiss: () => void;
@@ -31,17 +35,17 @@ export default function ModalFrame({ children, onDismiss, returnFocus, className
     };
   }, []);
   return <dialog ref={ref} role="dialog" aria-modal="true" {...label}
-    onCancel={event => { event.preventDefault(); onDismiss(); }}
+    onCancel={event => { if (event.target !== event.currentTarget) return; event.preventDefault(); onDismiss(); }}
     onKeyDown={event => {
-      if (event.key !== 'Tab') return;
+      if (event.key !== 'Tab' || (event.target as Element).closest('dialog') !== event.currentTarget) return;
       const items = [...event.currentTarget.querySelectorAll<HTMLElement>('button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), a[href], [tabindex]:not([tabindex="-1"])')]
-        .filter(element => element.getClientRects().length > 0);
+        .filter(element => element.getClientRects().length > 0 && element.closest('dialog') === event.currentTarget);
       const first = items[0], last = items.at(-1);
       if (!first) { event.preventDefault(); return; }
       if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last?.focus(); }
       else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); }
     }}
-    className={`app-modal rounded-3xl border-2 border-border bg-surface p-6 text-heading shadow-2xl ${className}`}>
+    className={`app-modal ${className}`}>
     {children}
   </dialog>;
 }

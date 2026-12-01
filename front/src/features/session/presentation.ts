@@ -1,6 +1,10 @@
 import type { KeyboardMonitorSnapshot } from '../keyboard/monitorTypes';
 import type { GuidanceLine } from './GuidanceBand';
 
+/** Active time of a run, "05:07" (more than an hour keeps counting minutes, like the overlay). */
+export const sessionClock = (seconds: number) =>
+  `${Math.floor(seconds / 60).toString().padStart(2, '0')}:${Math.floor(seconds % 60).toString().padStart(2, '0')}`;
+
 export function sessionLabel(controls: { isRunning: boolean; isPaused: boolean; elapsedSeconds: number; failed?: boolean }, phase: string) {
   if (!controls.isRunning) return controls.failed ? '오류로 중지' : controls.elapsedSeconds ? '측정 종료' : '준비됨';
   if (controls.isPaused) return '일시정지';

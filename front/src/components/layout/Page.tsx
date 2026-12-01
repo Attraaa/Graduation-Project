@@ -1,0 +1,94 @@
+import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { PanelRightClose, PanelRightOpen, X } from 'lucide-react';
+import { MIN_BODY_PX, paneWidth, type PaneSize, type PaneState } from './pane';
+
+export interface PaneProps {
+  state: PaneState;
+  title: ReactNode;
+  /** Small second line under the title. */
+  sub?: ReactNode;
+  /** Name of the header button that opens and closes the pane. */
+  label: string;
+  size?: PaneSize;
+  children: ReactNode;
+}
+
+/**
+ * One screen of the app (Slack layout): a header with the title and actions, optional tabs, the body, an optional
+ * footer (the home control bar) and the right pane. The body is the scrolling element (`data-scroll-root`).
+ */
+export default function Page({ title, icon, sub, actions, tabs, pane, foot, fixed = false, children }: {
+  title: ReactNode; icon?: ReactNode; sub?: ReactNode; actions?: ReactNode; tabs?: ReactNode; pane?: PaneProps;
+  foot?: ReactNode; fixed?: boolean; children: ReactNode;
+}) {
+  const page = useRef<HTMLDivElement>(null);
+  const toggle = useRef<HTMLButtonElement>(null);
+  const close = useRef<HTMLButtonElement>(null);
+  const paneId = useId();
+  const [width, setWidth] = useState(0);
+  const size = pane?.size ?? 'normal';
+  const measure = pane?.state.measure;
+  useLayoutEffect(() => {
+    const element = page.current;
+    if (!element) return;
+    // The first notice arrives right after observe(), before the page is shown.
+    const observer = new ResizeObserver(([entry]) => {
+      const next = entry.contentRect.width;
+      setWidth(next);
+      measure?.(next - paneWidth(size, next) < MIN_BODY_PX);
+    });
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, [measure, size]);
+  const overlayOpen = !!pane?.state.open && pane.state.overlay;
+  const hide = useRef(pane?.state.hide);
+  // Over the body the pane takes focus like a drawer, and closing it gives focus back to where it was opened from.
+  const opener = useRef<HTMLElement | null>(null);
+  useLayoutEffect(() => { hide.current = pane?.state.hide; });
+  const giveBack = () => {
+    const target = opener.current?.isConnected && opener.current.getClientRects().length ? opener.current : toggle.current;
+    opener.current = null;
+    target?.focus();
+  };
+  useEffect(() => {
+    if (!overlayOpen) return;
+    opener.current = document.activeElement instanceof HTMLElement && document.activeElement !== document.body ? document.activeElement : null;
+    close.current?.focus();
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape' || document.querySelector('dialog[open]')) return;
+      hide.current?.();
+      giveBack();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [overlayOpen]);
+
+  const toggleButton = pane && <button ref={toggle} type="button" className="ui-btn is-ghost is-icon" aria-controls={pane.state.open ? paneId : undefined}
+    aria-expanded={pane.state.open} aria-label={pane.label} title={pane.label} onClick={pane.state.toggle}>
+    {pane.state.open ? <PanelRightClose size={18} /> : <PanelRightOpen size={18} />}
+  </button>;
+  return (
+    <div ref={page} className="page" data-pane-mode={pane?.state.overlay ? 'overlay' : 'inline'}
+      style={pane ? { ['--pane-w' as string]: `${paneWidth(size, width)}px` } : undefined}>
+      <div className="page-main">
+        <header className="page-head">
+          <h1>{icon}{title}</h1>
+          {sub && <span className="page-sub">{sub}</span>}
+          {(actions || toggleButton) && <div className="page-actions">{actions}{toggleButton}</div>}
+        </header>
+        {tabs && <div className="page-tabs">{tabs}</div>}
+        <div className={`page-body${fixed ? ' is-fixed' : ''}`} data-scroll-root>{children}</div>
+        {foot && <div className="page-foot">{foot}</div>}
+      </div>
+      {overlayOpen && <div className="page-scrim" aria-hidden="true" onClick={() => { pane.state.hide(); giveBack(); }} />}
+      {pane?.state.open && <aside id={paneId} className="page-pane" aria-label={pane.label}>
+        <header className="pane-head">
+          <div><h2>{pane.title}</h2>{pane.sub && <small>{pane.sub}</small>}</div>
+          <button ref={close} type="button" className="ui-btn is-ghost is-icon" aria-label={`${pane.label} 닫기`} title="닫기"
+            onClick={() => { pane.state.hide(); if (pane.state.overlay) giveBack(); else toggle.current?.focus(); }}><X size={18} /></button>
+        </header>
+        <div className="pane-body">{pane.children}</div>
+      </aside>}
+    </div>
+  );
+}

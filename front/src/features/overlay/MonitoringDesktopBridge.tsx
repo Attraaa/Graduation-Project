@@ -1,9 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
 import { useMonitoring } from '../session/monitoringContext';
-import MeasurementEndedDialog from '../session/MeasurementEndedDialog';
-import { measurementSummary, type MeasurementSummary } from '../session/measurementSummary';
-import { otherMode, statisticsTarget, type MonitoringMode } from '../session/modes';
+import { useEndMeasurement } from '../session/measurementEndContext';
 import { commandAllowed } from './contract';
 import { overlaySnapshot } from './snapshot';
 import { recordingFailedForCurrentOwner } from '../records/recording';
@@ -11,15 +8,15 @@ import { readNotificationPreferences } from '../notifications/preferences';
 
 /**
  * Publishes the overlay's view of both modes and runs its commands. A stop from the overlay ends with the same
- * result dialog as the home card, here in the main window: Electron main closes the overlay and restores this window.
+ * completion popup as any other stop (MeasurementEnd), here in the main window: Electron main closes the overlay and
+ * restores this window.
  */
 export default function MonitoringDesktopBridge() {
   const all = useMonitoring();
-  const navigate = useNavigate();
+  const end = useEndMeasurement();
   const [owner] = useState(() => crypto.randomUUID());
-  const [ended, setEnded] = useState<{ mode: MonitoringMode; summary: MeasurementSummary } | null>(null);
-  const current = useRef(all), sequence = useRef(0);
-  useLayoutEffect(() => { current.current = all; });
+  const current = useRef(all), sequence = useRef(0), ending = useRef(end);
+  useLayoutEffect(() => { current.current = all; ending.current = end; });
   const publish = useCallback(() => {
     // The alert scores are read each time, so a change in the settings shows on the next update.
     const settings = readNotificationPreferences();
@@ -33,7 +30,7 @@ export default function MonitoringDesktopBridge() {
       const session = command.mode === 'upper_body' ? current.current.upper : current.current.keyboard;
       const state = session.controls.getState();
       if (command.owner !== owner || command.run !== state.run || !commandAllowed(state, command.action)) return { ok: false };
-      if (command.action === 'stop') setEnded({ mode: command.mode, summary: measurementSummary(current.current, command.mode, session.controls.stop()) });
+      if (command.action === 'stop') ending.current(command.mode);
       else if (command.action === 'start') session.start(); else session.controls[command.action]();
       return { ok: true };
     });
@@ -45,10 +42,5 @@ export default function MonitoringDesktopBridge() {
   const critical = [all.upper.controls.isRunning, all.upper.controls.isPaused, all.upper.controls.run, all.upper.snapshot.phase, all.upper.eye.phase,
     all.keyboard.controls.isRunning, all.keyboard.controls.isPaused, all.keyboard.controls.run, all.keyboard.snapshot.phase].join(':');
   useEffect(() => { publish(); }, [critical, publish]);
-  if (!ended) return null;
-  const remaining = ended.mode === 'upper_body' ? all.keyboard.controls : all.upper.controls;
-  return <MeasurementEndedDialog mode={ended.mode} summary={ended.summary}
-    remaining={remaining.isRunning ? { mode: otherMode(ended.mode), paused: remaining.isPaused } : null}
-    onClose={() => setEnded(null)}
-    onStatistics={() => { setEnded(null); navigate(statisticsTarget(ended.mode), { state: { focusStatisticsTab: true } }); }} />;
+  return null;
 }

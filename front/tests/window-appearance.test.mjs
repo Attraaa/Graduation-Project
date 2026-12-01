@@ -7,11 +7,23 @@ test('native window theme accepts only the two app themes', () => {
   for (const input of [null, undefined, true, {}, '#000000', 'Dark']) assert.throws(() => windowAppearance(input));
 });
 
+test('the caption matches the deep green title bar in both themes', () => {
+  assert.deepEqual(windowAppearance('light').titleBarOverlay, { color: '#0d2b24', symbolColor: '#e8eeec', height: 36 });
+  assert.deepEqual(windowAppearance('dark').titleBarOverlay, { color: '#0a1916', symbolColor: '#e8eeec', height: 36 });
+  assert.equal(windowAppearance('light').backgroundColor, '#ffffff');
+  assert.equal(windowAppearance('dark').backgroundColor, '#1a1d21');
+});
+
 test('native caption uses the modal tint in light and dark and restores the normal colors after close', () => {
-  for (const [theme, background, symbols] of [['light', '#acaeb3', '#19202f'], ['dark', '#151a24', '#9ba0a9']]) {
+  // 35% of rgb(17 24 39) (modal.css backdrop) over each title bar colour and over the light symbols.
+  const tint = (hex, alpha = 0.35) => '#' + [1, 3, 5].map((at, index) => {
+    const value = Number.parseInt(hex.slice(at, at + 2), 16) * (1 - alpha) + [17, 24, 39][index] * alpha;
+    return Math.round(value).toString(16).padStart(2, '0');
+  }).join('');
+  for (const [theme, background] of [['light', '#0d2b24'], ['dark', '#0a1916']]) {
     const normal = windowAppearance(theme);
     const dimmed = windowAppearance(theme, true);
-    assert.deepEqual(dimmed.titleBarOverlay, { color: background, symbolColor: symbols, height: 36 });
+    assert.deepEqual(dimmed.titleBarOverlay, { color: tint(background), symbolColor: tint('#e8eeec'), height: 36 });
     assert.equal(dimmed.backgroundColor, normal.backgroundColor);
     assert.deepEqual(windowAppearance(theme, false), normal);
   }
