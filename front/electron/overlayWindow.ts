@@ -116,8 +116,9 @@ export class OverlayWindow {
     const size = overlaySize(this.snapshot);
     const initial = fitOverlay(saved ? { ...saved, ...size } : { ...size, x: area.x + area.width - size.width - 20, y: area.y + 80 }, area);
     // Windows' invisible resize frame can shrink a fixed, frameless window during creation or a bounds change.
+    // The background is the panel's colour in the page's theme (--color-sidebar in tokens.css).
     const w = this.deps.create({ ...initial, frame: false, thickFrame: false, transparent: false, resizable: false, maximizable: false, minimizable: false,
-      alwaysOnTop: true, skipTaskbar: true, show: false, backgroundColor: '#133a31', title: 'Moti · 오버레이',
+      alwaysOnTop: true, skipTaskbar: true, show: false, backgroundColor: this.snapshot?.theme === 'dark' ? '#16191c' : '#f5faf7', title: 'Moti · 오버레이',
       webPreferences: { preload: this.deps.preload, additionalArguments: ['--moti-overlay'], partition: 'moti-overlay', contextIsolation: true, nodeIntegration: false, backgroundThrottling: false } });
     this.window = w;
     w.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));

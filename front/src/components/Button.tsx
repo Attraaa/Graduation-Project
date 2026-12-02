@@ -1,7 +1,7 @@
 import type React from 'react';
 
 type ButtonProps = React.ButtonHTMLAttributes<HTMLButtonElement> & {
-  /** default: bordered; primary: the main action (green); go: start/resume (soft green); stop: red text; danger: red fill. */
+  /** default: bordered; primary: the main action and go: start/resume (both light green); stop: red text; danger: red fill. */
   variant?: 'default' | 'primary' | 'go' | 'stop' | 'danger' | 'ghost';
   size?: 'sm' | 'md' | 'lg' | 'big';
   fullWidth?: boolean;

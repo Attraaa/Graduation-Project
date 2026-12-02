@@ -18,9 +18,9 @@ import './settingsWindow.css';
 
 type Theme = 'light' | 'dark';
 // Each tile always shows its own theme, so it carries that theme's colours instead of the current tokens.
-const THEMES: Record<Theme, { name: string; page: string; line: string; ink: string; bar: string }> = {
-  light: { name: '라이트', page: '#ffffff', line: '#e2e2e2', ink: '#1d1c1d', bar: '#133a31' },
-  dark: { name: '다크', page: '#1a1d21', line: '#35373b', ink: '#d1d2d3', bar: '#0f2420' },
+const THEMES: Record<Theme, { name: string; page: string; line: string; ink: string; bar: string; barInk: string }> = {
+  light: { name: '라이트', page: '#ffffff', line: '#e2e2e2', ink: '#1d1c1d', bar: '#f5faf7', barInk: '#1d1c1d' },
+  dark: { name: '다크', page: '#1a1d21', line: '#35373b', ink: '#d1d2d3', bar: '#16191c', barInk: '#ffffff' },
 };
 const SOUNDS = [{ id: 'soft', name: '끄기' }, { id: 'normal', name: '켜기' }];
 const SECTIONS: { id: SettingsSection; name: string; icon: ReactNode }[] = [
@@ -54,11 +54,11 @@ function ThemeTile({ theme, selected, onSelect }: { theme: Theme; selected: bool
     <button type="button" aria-pressed={selected} aria-label={`${look.name} 테마`} onClick={() => onSelect(theme)}
       className={`flex w-full max-w-[200px] cursor-pointer flex-col gap-2 rounded-lg border p-2 text-left ${selected ? 'border-primary ring-2 ring-primary' : 'border-border hover:bg-nav-active'}`}>
       <span aria-hidden="true" className="flex h-24 w-full overflow-hidden rounded-md" style={{ background: look.page, boxShadow: `inset 0 0 0 1px ${look.line}` }}>
-        <span className="flex w-1/4 flex-col gap-1 p-1.5" style={{ background: look.bar }}>
-          <span className="h-1 w-3/4 rounded-full bg-white/80" />
+        <span className="flex w-1/4 flex-col gap-1 p-1.5" style={{ background: look.bar, boxShadow: `inset -1px 0 0 ${look.line}` }}>
+          <span className="h-1 w-3/4 rounded-full opacity-70" style={{ background: look.barInk }} />
           <span className="mt-1 h-1 rounded-full bg-mode-upper" />
           <span className="h-1 rounded-full bg-mode-keyboard" />
-          <span className="h-1 rounded-full bg-white/30" />
+          <span className="h-1 rounded-full opacity-25" style={{ background: look.barInk }} />
         </span>
         <span className="flex flex-1 flex-col gap-1.5 p-1.5">
           <span className="h-1.5 w-1/2 rounded-full" style={{ background: look.ink }} />
@@ -143,7 +143,7 @@ export function SettingsWindow({ section, onSection, onClose }: { section: Setti
   const content: Record<SettingsSection, ReactNode> = {
     account: <SettingsGroup>
       <div className="flex items-center gap-3">
-        <span aria-hidden="true" className="flex h-12 w-12 shrink-0 items-center justify-center rounded-lg bg-brand text-lg font-extrabold text-white">
+        <span aria-hidden="true" className="flex h-12 w-12 shrink-0 items-center justify-center rounded-lg bg-primary-soft-strong text-lg font-extrabold text-primary-soft-text">
           {(savedNickname || currentUser?.username || '?').charAt(0).toUpperCase()}
         </span>
         <div className="min-w-0">

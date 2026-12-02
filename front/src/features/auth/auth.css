@@ -1,11 +1,7 @@
-/* Sign-in screens in the app-template look (시안 2 앱 템플릿형, 2026-12-01 team feedback): one card on a soft green
-   background, a picture band on top of the login card, fields below. */
-.auth-page {
-  --auth-bg: color-mix(in srgb, var(--color-primary) 6%, var(--color-surface-muted));
-  display: grid; place-items: center; overflow-y: auto; padding: 24px;
-  background: radial-gradient(circle at 20% 0%, color-mix(in srgb, var(--color-primary) 14%, var(--auth-bg)) 0, var(--auth-bg) 55%);
-  color: var(--color-heading);
-}
+/* Sign-in screens in the app-template look (시안 2 앱 템플릿형, 2026-12-01 team feedback): one card on a plain white
+   background (2026-12-02; a soft green glow before, the page grey in the dark theme), a picture band on top of the login
+   card, fields below. */
+.auth-page { display: grid; place-items: center; overflow-y: auto; padding: 24px; background: var(--color-surface); color: var(--color-heading); }
 .auth-card { width: 420px; max-width: 100%; overflow: hidden; border: 1px solid var(--color-border); border-radius: 18px; background: var(--color-surface); box-shadow: 0 16px 40px rgb(0 0 0 / .08); }
 .dark-theme .auth-card { box-shadow: 0 16px 40px rgb(0 0 0 / .45); }
 .auth-hero { display: flex; height: 118px; align-items: center; justify-content: center; gap: 10px; background: color-mix(in srgb, var(--color-primary) 12%, var(--color-surface)); font-size: 22px; font-weight: 800; }

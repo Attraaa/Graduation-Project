@@ -1,12 +1,14 @@
-/* Home (Slack layout, 2026-12-01). 하나씩 보기: the chosen mode large, its controls in the bar at the bottom. */
-.home-focus { display: flex; flex: 1; min-height: 0; flex-direction: column; gap: 10px; padding: 14px 16px 0; }
+/* Home (Slack layout, 2026-12-01). 하나씩 보기: the chosen mode large, its controls in the bar above the camera
+   (2026-12-02; at the bottom before). Since 2026-12-02 (시안 B) the column is as wide as the camera picture, at least
+   880 px, and in the middle; --camera-w comes from the camera box's height (FocusColumn). Narrower bodies fill it. */
+.home-focus { display: flex; flex: 1; width: 100%; max-width: calc(max(var(--camera-w, 100%), 880px) + 32px); min-height: 0; flex-direction: column; gap: 10px; margin-inline: auto; padding: 12px 16px 14px; }
 .home-focus > .monitoring-preview { flex: 1 1 auto; min-height: 150px; border-radius: 10px; }
 .home-scores { flex: none; padding: 2px 4px 0; --monitor-meter-size: clamp(3.25rem, 11dvh, 5.75rem); }
 .home-trend { display: flex; flex: none; height: clamp(104px, 18dvh, 156px); min-height: 0; flex-direction: column; }
 
-.home-composer { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 10px 16px 14px; padding: 8px 10px; border: 1px solid var(--color-border-strong); border-radius: 10px; background: var(--color-surface); }
-.home-composer-state { display: flex; min-width: 0; flex: 1 1 10rem; align-items: center; font-size: 13px; }
-.home-composer-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-left: auto; }
+.home-controls { display: flex; flex: none; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px 10px; border: 1px solid var(--color-border-strong); border-radius: 10px; background: var(--color-surface); }
+.home-controls-state { display: flex; min-width: 0; flex: 1 1 10rem; align-items: center; font-size: 13px; }
+.home-controls-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-left: auto; }
 
 /* The other mode in the right pane. */
 .home-other { --mc: var(--color-mode-upper); overflow: hidden; border: 1px solid var(--color-border); border-radius: 10px; }
@@ -19,9 +21,15 @@
 .home-other-metrics { padding: 10px 8px 8px; --monitor-meter-size: 3.5rem; }
 
 /* 나란히 보기 (시안 27): two columns whose rows line up. */
-.home-split { display: grid; flex: 1; min-height: 0; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: auto auto minmax(7rem, 1.2fr) minmax(8rem, 1fr); column-gap: 12px; padding: 12px 16px 14px; }
+.home-split { position: relative; display: grid; flex: 1; min-height: 0; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: auto auto minmax(7rem, 1.2fr) minmax(8rem, 1fr); column-gap: 12px; padding: 12px 16px 14px; }
 .home-split > .dashboard-card { display: grid; grid-row: span 4; grid-template-rows: subgrid; }
 @container (max-width: 34rem) {
   .home-split { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; row-gap: 12px; }
   .home-split > .dashboard-card { grid-row: auto; grid-template-rows: auto auto 13rem 9rem; }
 }
+/* The line between the columns is the pane's edge at its widest (2026-12-02, SplitView): pulled right it lets go to
+   하나씩 보기. Hidden where the pane could only open over the body (page under 340 + 480 px, pane.ts). */
+.home-split-edge { position: absolute; top: 12px; bottom: 14px; left: calc(50% - 6px); z-index: 5; width: 12px; cursor: col-resize; touch-action: none; }
+.home-split-edge::after { content: ""; position: absolute; top: 0; bottom: 0; left: 4.5px; width: 3px; border-radius: 2px; transition: background-color .15s .1s; }
+.home-split-edge:hover::after, :root[data-pane-drag] .home-split-edge::after { background: var(--color-secondary); }
+@container (max-width: 819px) { .home-split-edge { display: none; } }

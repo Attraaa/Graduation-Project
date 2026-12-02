@@ -121,6 +121,22 @@ try {
     assert.equal(await focusedLabel(), label);
     await key('Enter', 13);
   };
+  // Presses on the selector, moves by each offset (reading `probe` before the next one) and releases at the last.
+  const dragEdge = async (selector, offsets, probe) => {
+    const from = await eventually(() => read(`(() => { const box = document.querySelector(${JSON.stringify(selector)})?.getBoundingClientRect();
+      return box?.width ? { x: Math.round(box.left + box.width / 2), y: Math.round(box.top + box.height / 2) } : null; })()`), Boolean, `${selector} to drag`);
+    await send('Input.dispatchMouseEvent', { type: 'mouseMoved', ...from });
+    await send('Input.dispatchMouseEvent', { type: 'mousePressed', button: 'left', buttons: 1, clickCount: 1, ...from });
+    const seen = [];
+    for (const dx of offsets) {
+      await send('Input.dispatchMouseEvent', { type: 'mouseMoved', button: 'left', buttons: 1, x: from.x + dx, y: from.y });
+      await delay(50);
+      seen.push(await read(probe));
+    }
+    await send('Input.dispatchMouseEvent', { type: 'mouseReleased', button: 'left', buttons: 0, clickCount: 1, x: from.x + offsets.at(-1), y: from.y });
+    await delay(50);
+    return seen;
+  };
   const screen = async (name, clip) => {
     if (!artifacts) return;
     const { data } = await send('Page.captureScreenshot', { format: 'png', ...(clip ? { clip: { ...clip, scale: 1 } } : {}) });
@@ -230,18 +246,33 @@ try {
   await viewport(1100, 800);
   await page('/#/login');
   await text('h1', 'Moti');
+  // The sign-in screens have no line under the window strip (2026-12-02); inside the app it is back.
+  const stripLine = () => read(`getComputedStyle(document.querySelector('.window-titlebar')).borderBottomColor`);
+  assert.equal(await stripLine(), 'rgba(0, 0, 0, 0)');
   for (const [field, value] of [['username', 'moti'], ['current-password', 'fixture-password']]) {
     await read(`document.querySelector('input[autocomplete="${field}"]').focus()`);
     await send('Input.insertText', { text: value });
   }
   await clickTopEdge('form button[type="submit"]', '시작하기');
   await eventually(() => read(`!!document.querySelector('.app-sidebar') && !!document.querySelector('.home-focus')`), Boolean, 'home after login');
+  assert.notEqual(await stripLine(), 'rgba(0, 0, 0, 0)');
   assert.equal(await read(`window.fixture.requests.filter(call => call === 'POST /api/auth/login').length`), 1);
+  // The sidebar runs to the top of the window beside the window strip (2026-12-02). Its button slides it out; the one
+  // at the left of the strip brings it back, and focus moves to the button that took the pressed one's place.
+  const sidebarVisibility = () => read(`getComputedStyle(document.querySelector('.app-sidebar')).visibility`);
+  assert.equal(await read(`Math.round(document.querySelector('.app-sidebar').getBoundingClientRect().top)`), 0);
+  await activate('사이드바 닫기');
+  await eventually(sidebarVisibility, value => value === 'hidden', 'the sidebar slides out');
+  assert.equal(await focusedLabel(), '사이드바 열기');
+  assert.equal(await read(`localStorage.getItem('postureAI.sidebar')`), 'closed');
+  await key('Enter', 13);
+  await eventually(sidebarVisibility, value => value === 'visible', 'the sidebar comes back');
+  assert.equal(await focusedLabel(), '사이드바 닫기');
   // Slack layout (2026-12-01): the sidebar's 측정 group holds both measurements on every page. Its buttons come first in
   // the document, so a label finds the sidebar's control; a start there also opens that mode large on the home screen.
   const modeButton = async (mode, action) => click(`button[aria-label="${mode} ${action}"]`);
   const goHome = mode => click('.sb-mode-name', mode);
-  const barStatus = '.home-composer [role="status"]';
+  const barStatus = '.home-controls [role="status"]';
   // 하나씩 보기: no page scroll in the app's window sizes (800×600 and up), the camera and the last 5 minutes keep room,
   // and the control bar's buttons stay inside it. Narrower browser windows only must not scroll sideways.
   async function homeFits(width, height) {
@@ -252,7 +283,7 @@ try {
       const body = document.querySelector('.page-body');
       const preview = document.querySelector('.home-focus > .monitoring-preview, .home-split .monitoring-preview');
       const chart = document.querySelector('.home-trend, .home-split .dashboard-trend');
-      const bar = document.querySelector('.home-composer');
+      const bar = document.querySelector('.home-controls');
       const box = bar?.getBoundingClientRect();
       return { found: !!body && !!preview, scroll: body ? body.scrollHeight - body.clientHeight : 0, wide: document.documentElement.scrollWidth - innerWidth,
         camera: preview?.getBoundingClientRect().height ?? 0, chart: chart?.getBoundingClientRect().height ?? 0,
@@ -338,7 +369,7 @@ try {
   assert.equal(await read(`document.activeElement === document.querySelector('[role="tab"][aria-selected="true"]')`), true);
   await goHome('키보드');
   await text('.page-head h1', '키보드');
-  assert.equal(await read(`!!document.querySelector('.home-composer button[aria-label="키보드 중지"]')`), true);
+  assert.equal(await read(`!!document.querySelector('.home-controls button[aria-label="키보드 중지"]')`), true);
   await modeButton('상체', '시작');
   // Windows notifications open a mode with ?mode=.
   await read(`location.hash = '/dashboard?mode=keyboard'`);
@@ -356,6 +387,58 @@ try {
   await viewport(1100, 800);
   await page('/tests/monitoring-layout.html');
   await modeButton('상체', '시작'); await modeButton('키보드', '시작');
+  // The other measurement's pane drags (2026-12-02) and snaps like a magnet while the button is still held: at about
+  // half the page it becomes 나란히 보기 and goes no further, past its narrowest (240 px) it closes, and pulled back 32 px
+  // past a snap point in the same drag it lets go. A 1204 px page snaps at 562 px (half minus 40) and closes under 180 px.
+  await viewport(1440, 900);
+  const paneEdge = '[role="separator"][aria-label="다른 측정 패널 너비"]';
+  const paneWidth = () => read(`Math.round(document.querySelector('.page-pane')?.getBoundingClientRect().width ?? 0)`);
+  const dock = `document.querySelector('.home-split') ? 'split' : document.querySelector('.page-pane') ? Math.round(document.querySelector('.page-pane').getBoundingClientRect().width) : 'closed'`;
+  const drag = (selector, offsets) => dragEdge(selector, offsets, dock);
+  const near = (seen, expected) => seen.length === expected.length && seen.every((value, index) =>
+    typeof expected[index] === 'number' ? Math.abs(value - expected[index]) <= 2 : value === expected[index]);
+  await eventually(paneWidth, width => width === 400, 'the pane opens at 400 px beside a 1204 px page');
+  assert.deepEqual(await drag(paneEdge, [-30, -60]), [430, 460]);
+  assert.equal(await read(`localStorage.getItem('postureAI.pane.home.width')`), '460');
+  await read(`document.querySelector(${JSON.stringify(paneEdge)}).focus()`);
+  await key('ArrowRight', 39);
+  await eventually(paneWidth, width => width === 444, 'the arrow keys resize the pane');
+  // Narrower: it stops at 240 px, then closes before the button is released, and stays closed.
+  assert.deepEqual(await drag(paneEdge, [100, 210, 280]), [344, 240, 'closed']);
+  assert.equal(await read(dock), 'closed');
+  assert.equal(await read(`localStorage.getItem('postureAI.pane.home')`), 'closed');
+  assert.equal(await focusedLabel(), '다른 측정 패널', 'focus moves from the closed edge to the pane button');
+  await key('Enter', 13);
+  await eventually(paneWidth, width => width === 444, 'the pane reopens at its kept width');
+  // Pulled back out in the same drag, it opens again under the pointer.
+  assert.deepEqual(await drag(paneEdge, [280, 200, 120]), ['closed', 244, 324]);
+  assert.equal(await read(`localStorage.getItem('postureAI.pane.home.width')`), '324');
+  // 키보드, started last, is the large mode; at about half the page the pane snaps to 나란히 보기 before the release,
+  // goes no further, and 키보드 stays on the left with the pane's 상체 on the right.
+  assert.equal(await read(`document.querySelector('.page-head h1').textContent`), '키보드');
+  assert.deepEqual(await drag(paneEdge, [-150, -240, -320]), [474, 'split', 'split']);
+  assert.equal(await read(`[...document.querySelectorAll('.home-split > section')].map(card => card.getAttribute('aria-label')).join()`), '키보드 모니터링,상체 모니터링');
+  assert.equal(await read(`localStorage.getItem('postureAI.homeLayout')`), 'split');
+  // The middle line holds until it is pulled 72 px loose, then the pane follows, closes at the edge and comes back.
+  assert.ok(near(await drag('.home-split-edge', [40, 80, 300, 500, 200]), ['split', 522, 302, 'closed', 402]));
+  assert.equal(await read(`localStorage.getItem('postureAI.homeLayout')`), 'focus');
+  await eventually(paneWidth, width => Math.abs(width - 402) <= 2, 'the drag from the middle line ends on a pane of that width');
+  // 하나씩 보기's column is as wide as the camera picture (16:9 at its height, at least 880 px) and in the middle
+  // (2026-12-02, 시안 B), beside the pane and alone in a full-screen window; the camera then has no dark bands.
+  await viewport(1920, 1080);
+  const column = () => eventually(() => read(`(() => {
+    const body = document.querySelector('.page-body').getBoundingClientRect(), focus = document.querySelector('.home-focus').getBoundingClientRect();
+    const camera = document.querySelector('.home-focus > .monitoring-preview').getBoundingClientRect();
+    return { width: Math.round(focus.width), expected: Math.round(Math.min(body.width, Math.max(camera.height * 16 / 9, 880) + 32)),
+      sides: Math.round(Math.abs(focus.left - body.left - (body.right - focus.right))), ratio: camera.width / camera.height };
+  })()`), value => Math.abs(value.width - value.expected) <= 2 && value.sides <= 1, 'the column as wide as the camera picture, in the middle');
+  await column();
+  await activate('다른 측정 패널');
+  const alone = await column();
+  assert.ok(alone.width < 1684 - 300 && Math.abs(alone.ratio - 16 / 9) < 0.02, `The camera fills the column without bands: ${JSON.stringify(alone)}`);
+  await activate('다른 측정 패널');
+  await read(`localStorage.removeItem('postureAI.pane.home.width')`);
+  await viewport(1100, 800);
   await click('button', '나란히 보기');
   await eventually(() => read('document.querySelectorAll(".recharts-line-curve").length'), n => n === 3, 'three live plot lines');
   for (const [width, height] of [[800, 600], [1100, 800], [1440, 900]]) await splitSymmetry(width, height);
@@ -410,7 +493,7 @@ try {
       Boolean, `posture ${phase} fixture is ready`);
     await modeButton('키보드', '시작'); await modeButton('상체', '시작');
     await text('.page-head h1', '상체');
-    const statusSelector = '.home-composer [role="status"]';
+    const statusSelector = '.home-controls [role="status"]';
     await text(statusSelector, status);
     const guide = '[aria-label="상체 측정 안내"]';
     await text(guide, message);
@@ -510,6 +593,41 @@ try {
   await text('section[aria-label="날짜별 점수"]', '날짜별 점수');
   await click('[role="group"][aria-label="기간"] button', '30일');
   await text('[role="group"][aria-label="기간"] [aria-pressed="true"]', '30일');
+  // 통계·학습이력·AI 총평 keep the column of the home screen (2026-12-02): at most max(880, (height - 488) × 16/9) px wide
+  // and in the middle, with the 통계 tabs and the AI 총평 box lined up with it. Their panes drag like the home pane, stop
+  // at half the page instead of changing the screen, and close like a magnet past their narrowest.
+  await viewport(1920, 1080);
+  const keepsColumn = (label, lined = []) => eventually(() => read(`(() => {
+    const body = document.querySelector('.page-body'), box = body.getBoundingClientRect(), style = getComputedStyle(body);
+    const left = box.left + parseFloat(style.paddingLeft), right = box.right - parseFloat(style.paddingRight);
+    const off = ${JSON.stringify(lined)}.map(selector => { const edge = document.querySelector(selector).getBoundingClientRect();
+      return Math.round(Math.abs(edge.left - left) + Math.abs(edge.right - right)); });
+    return { width: Math.round(right - left), expected: Math.round(Math.min(box.width - 32, Math.max(880, (innerHeight - 488) * 16 / 9))),
+      sides: Math.round(Math.abs(left - box.left - (box.right - right))), off };
+  })()`), value => Math.abs(value.width - value.expected) <= 1 && value.sides <= 1 && value.off.every(gap => gap <= 2), `${label} keeps the home column`);
+  const tabsLined = () => read(`(() => { const tabs = getComputedStyle(document.querySelector('.page-tabs')), body = getComputedStyle(document.querySelector('.page-body'));
+    return Math.abs(parseFloat(tabs.paddingLeft) - parseFloat(body.paddingLeft)) + Math.abs(parseFloat(tabs.paddingRight) - parseFloat(body.paddingRight)); })()`);
+  await keepsColumn('통계');
+  assert.ok(await tabsLined() <= 1, 'the 통계 tabs line up with the column');
+  const summaryEdge = '[role="separator"][aria-label="그날 요약 패널 너비"]';
+  const summary = `document.querySelector('.page-head h1').textContent + ':' + (document.querySelector('aside[aria-label="그날 요약 패널"]')
+    ? Math.round(document.querySelector('aside[aria-label="그날 요약 패널"]').getBoundingClientRect().width) : 'closed')`;
+  // A 1684 px page: the 340 px pane stops at 842 px (half) and stays 통계; past 240 px it closes and comes back pulled out.
+  assert.deepEqual(await dragEdge(summaryEdge, [-100, -700], summary), ['통계:440', '통계:842']);
+  assert.equal(await read(`localStorage.getItem('postureAI.pane.statistics.width')`), '842');
+  await keepsColumn('통계 beside a wide pane');
+  assert.deepEqual(await dragEdge(summaryEdge, [400, 620, 700, 560], summary), ['통계:442', '통계:240', '통계:closed', '통계:282']);
+  assert.equal(await read(`localStorage.getItem('postureAI.pane.statistics.width')`), '282');
+  await read(`localStorage.removeItem('postureAI.pane.statistics.width')`);
+  await click('nav a', '학습이력');
+  await text('h1', '학습이력');
+  await keepsColumn('학습이력');
+  await click('nav a', 'AI 총평');
+  await text('h1', 'AI 총평');
+  await keepsColumn('AI 총평', ['section[aria-label="선택한 날짜의 측정 기록"]']);
+  await viewport(1100, 800);
+  await click('nav a', '통계');
+  await text('h1', '통계');
   await click('nav a', '학습이력');
   await text('h1', '학습이력');
   // 주간 lists every day of the week under its line (2026-12-01); the detail opens in the right pane.

@@ -16,7 +16,8 @@ export default function RateGauge({ label, value, max = 30, unit = '회/분', co
           strokeDasharray={`${filled} ${LENGTH}`} />}
       </svg>
       {!compact && <div className="flex justify-between px-1.5 text-[11px] leading-[14px] text-muted" aria-hidden="true"><span>0</span><span>{max}</span></div>}
-      <p className={`absolute inset-x-0 flex items-baseline justify-center font-black leading-none tabular-nums text-heading ${compact ? 'bottom-1 gap-0.5 text-sm' : 'bottom-4 gap-1 text-[clamp(1rem,calc(var(--monitor-meter-size,6.5rem)*0.25),1.625rem)]'}`}>
+      {/* The small gauge (overlay) puts the unit under the number: side by side they ran into the arc (2026-12-02). */}
+      <p className={`absolute inset-x-0 flex justify-center font-black leading-none tabular-nums text-heading ${compact ? 'bottom-0.5 flex-col items-center gap-px text-sm' : 'bottom-4 items-baseline gap-1 text-[clamp(1rem,calc(var(--monitor-meter-size,6.5rem)*0.25),1.625rem)]'}`}>
         {value === null ? '—' : value.toFixed(1)}{value !== null && <small className={`${compact ? 'text-[9px]' : 'text-[11px]'} font-semibold text-muted`}>{unit}</small>}
       </p>
     </div>

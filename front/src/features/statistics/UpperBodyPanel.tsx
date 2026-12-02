@@ -37,9 +37,10 @@ function SourceBody({ status, onRetry, message, children }: { status: SourceStat
 const value = (text: string, unit: string) => (text === '—' ? text : `${text}${unit}`);
 
 /**
- * 상체 tab (시안 S02, 2026-11-28): the 안구 tab joined it because both come from the same camera run. A bar that stays at
- * the top repeats the main numbers and jumps to the 자세, 눈 and 측정 품질·기록 sections below. Each section waits for and
- * retries its own source, so a failed eye request never hides the posture numbers.
+ * 상체 tab (시안 S02, 2026-11-28): the 안구 tab joined it because both come from the same camera run. A bar at the top
+ * repeats the main numbers and jumps to the 자세, 눈 and 측정 품질·기록 sections below; it scrolls away with the page
+ * (2026-12-02) instead of following it down. Each section waits for and retries its own source, so a failed eye request
+ * never hides the posture numbers.
  */
 export default function UpperBodyPanel({ summary, periodDays, status, retry, focusEye = false, today, detail, onSelectDate, selectedDate, onOpenHistory }: {
   summary: StatisticsSummary; periodDays: PeriodDays;
@@ -84,7 +85,7 @@ export default function UpperBodyPanel({ summary, periodDays, status, retry, foc
 
   return (
     <div ref={root} className="space-y-5">
-      <div className="sticky top-0 z-10 flex flex-wrap items-center justify-between gap-x-3 gap-y-2 rounded-[10px] border border-border bg-surface px-3.5 py-2.5 shadow-sm">
+      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 rounded-[10px] border border-border bg-surface px-3.5 py-2.5">
         <p className="flex flex-wrap items-baseline gap-x-4 gap-y-1 text-sm text-muted">
           <span>측정 <b className="text-[17px] font-extrabold text-heading">{anyPresent ? minutesText(Math.max(upper.runMs, eye.runMs)) : '—'}</b></span>
           <span>목 <b className="text-[17px] font-extrabold text-heading">{value(scoreText(upper.turtle.current), '점')}</b></span>
@@ -102,21 +103,21 @@ export default function UpperBodyPanel({ summary, periodDays, status, retry, foc
         </nav>
       </div>
 
-      <section id={sectionId('posture')} aria-labelledby={`${sectionId('posture')}-title`} className="scroll-mt-24 space-y-3">
+      <section id={sectionId('posture')} aria-labelledby={`${sectionId('posture')}-title`} className="scroll-mt-3 space-y-3">
         <SectionHeading id="posture" name="자세" dot="bg-mode-upper" note="목·좌우 균형 점수와 기준 이탈" />
         <SourceBody status={status.posture} onRetry={retry.posture} message="자세 기록을 불러오지 못했어요">
           <UpperPanel upper={upper} days={summary.days} floor={summary.upperFloor} {...shared} />
         </SourceBody>
       </section>
 
-      <section id={sectionId('eye')} aria-labelledby={`${sectionId('eye')}-title`} className="scroll-mt-24 space-y-3">
+      <section id={sectionId('eye')} aria-labelledby={`${sectionId('eye')}-title`} className="scroll-mt-3 space-y-3">
         <SectionHeading id="eye" name="눈" dot="bg-mode-blink" note="같은 카메라로 잰 깜빡임 · 점수가 아니라 횟수예요" />
         <SourceBody status={status.eye} onRetry={retry.eye} message="눈 기록을 불러오지 못했어요">
           <EyePanel eye={eye} days={summary.days} max={summary.eyeMax} {...shared} />
         </SourceBody>
       </section>
 
-      <section id={sectionId('quality')} aria-labelledby={`${sectionId('quality')}-title`} className="scroll-mt-24 space-y-3">
+      <section id={sectionId('quality')} aria-labelledby={`${sectionId('quality')}-title`} className="scroll-mt-3 space-y-3">
         <SectionHeading id="quality" name="측정 품질·기록" dot={null} note="자세와 눈이 제대로 보였던 시간, 측정 횟수" />
         <div className="grid gap-3 @2xl:grid-cols-3">
           <section aria-label="자세 제대로 측정" className={CARD}>

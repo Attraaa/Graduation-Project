@@ -3,7 +3,7 @@ import { CalendarDays, ChevronDown, LoaderCircle, Sparkles } from 'lucide-react'
 import { useSearchParams } from 'react-router-dom';
 import { MAX_REVIEW_DAYS } from '../../../database/localReview';
 import Page from '../components/layout/Page';
-import { usePane } from '../components/layout/pane';
+import { usePane, usePaneResize } from '../components/layout/pane';
 import { requestAiReview } from '../features/ai-review/api';
 import { inputRows } from '../features/ai-review/input';
 import type { AiReview as Review } from '../features/ai-review/input';
@@ -39,6 +39,7 @@ export default function AiReview() {
   const pending = useRef<AbortController | null>(null);
   const pickerButton = useRef<HTMLButtonElement>(null);
   const pane = usePane('review');
+  const paneDrag = usePaneResize(pane, 'normal');
   const key = `${owner}:${from}:${to}`;
   useEffect(() => () => { pending.current?.abort(); pending.current = null; }, [key]);
   const shown = result?.key === key ? result : null;
@@ -116,8 +117,8 @@ export default function AiReview() {
 
   return (
     <Page title="AI 총평" icon={<Sparkles size={17} />} sub="기록으로 앱이 계산한 숫자에 습관 제안을 붙여요" foot={composer}
-      pane={{ state: pane, label: '주변 병원 찾기 패널', title: '주변 병원 찾기', children: <NearbyHospitals /> }}>
-      <div className="mx-auto flex min-h-full max-w-4xl flex-col justify-end">
+      pane={{ state: pane, resize: paneDrag, label: '주변 병원 찾기 패널', title: '주변 병원 찾기', children: <NearbyHospitals /> }}>
+      <div className="flex min-h-full flex-col justify-end">
         <div className="ui-divider"><span>{selectedDates}</span></div>
         {shown?.status === 'done' ? <ReviewCards review={shown.review} />
           : shown?.status === 'loading' ? <BotMessage label="총평 작성 중"><p role="status" className="flex items-center gap-2 text-sm text-muted">

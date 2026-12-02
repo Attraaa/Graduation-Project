@@ -346,8 +346,10 @@ function createWindow() {
     win?.webContents.send('main-process-message', (new Date).toLocaleString())
   })
 
-  // Show as soon as the main window is ready.
+  // Show as soon as the main window is ready, maximized to fill the screen (2026-12-02). Restoring it returns to the
+  // size above.
   win.once('ready-to-show', () => {
+    win?.maximize()
     win?.show()
   })
 
@@ -408,6 +410,7 @@ if (ownsInstance) app.whenReady().then(() => {
   powerMonitor.on('resume', () => resume('suspend'))
   powerMonitor.on('unlock-screen', () => resume('lock'))
 })
-app.on('second-instance', () => { overlay?.back(); win?.restore(); win?.focus() })
+// Only a minimized window is restored: on a maximized one, restore() would return it to the smaller size.
+app.on('second-instance', () => { overlay?.back(); if (win?.isMinimized()) win.restore(); win?.focus() })
 app.on('before-quit', stopKeyboardService)
 app.on('before-quit', () => { overlay?.shutdown(); clearNotifications() })

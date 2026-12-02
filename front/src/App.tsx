@@ -10,7 +10,6 @@ import AiReview from './pages/AiReview';
 import AppLayout from './components/layout/AppLayout';
 import LearningHistory from './pages/LearningHistory';
 import { DialogProvider } from './components/AppDialog';
-import WindowTitleBar from './components/layout/WindowTitleBar';
 import { MODAL_VISIBILITY_EVENT } from './components/dialog/modalEvents';
 import './components/dialog/modal.css';
 import SystemNotifications from './features/notifications/SystemNotifications';
@@ -35,7 +34,6 @@ function App() {
 
   return (
     <div className={window.motiWindow ? 'desktop-window' : undefined}>
-      <WindowTitleBar />
       <HashRouter>
         <DialogProvider>
           <SystemNotifications />

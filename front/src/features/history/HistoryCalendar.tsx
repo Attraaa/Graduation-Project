@@ -26,7 +26,7 @@ function DayCell({ day, selected, recordsStatus, buttonRef, onSelect }: {
       } ${day.isFuture ? 'cursor-default opacity-40' : ''}`}>
       <span className="flex max-w-full flex-wrap items-center gap-1">
         <span className={`text-sm font-bold ${day.isToday ? 'text-primary' : recorded ? 'text-heading' : 'text-muted'}`}>{Number(day.date.slice(8))}</span>
-        {day.isToday && <span className="hidden rounded bg-primary px-1 text-[10px] font-bold text-on-primary @2xl:inline">오늘</span>}
+        {day.isToday && <span className="hidden rounded bg-primary-soft px-1 text-[10px] font-bold text-primary-soft-text @2xl:inline">오늘</span>}
       </span>
       {recorded && <Dots day={day} />}
       {recorded && <span className="hidden max-w-full text-xs text-muted @lg:inline">{minutesText(day.totalMs)}</span>}

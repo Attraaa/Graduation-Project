@@ -2,7 +2,7 @@ import { useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { BarChart2, CalendarDays, ChevronDown } from 'lucide-react';
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import Page from '../components/layout/Page';
-import { usePane } from '../components/layout/pane';
+import { usePane, usePaneResize } from '../components/layout/pane';
 import DayDetail from '../features/dashboard/DayDetail';
 import { SourceError, SourceLoading } from '../features/dashboard/SourceState';
 import { longDate } from '../features/dashboard/format';
@@ -47,6 +47,7 @@ export default function Statistics() {
   }, { replace: true });
   const { summary, keyboard, status, retrySource } = useStatisticsData(end, days);
   const pane = usePane('statistics');
+  const paneDrag = usePaneResize(pane, 'normal');
   // A picked day belongs to the period it was picked in.
   const period = `${end}:${days}`;
   const [picked, setPicked] = useState<{ period: string; date: string } | null>(null);
@@ -127,7 +128,7 @@ export default function Statistics() {
           </div>
         </div>
       </>}
-      pane={{ state: pane, label: '그날 요약 패널', title: longDate(shownDate), sub: pickedDate ? '그래프에서 고른 날' : days === 1 ? '조회한 날' : '기간의 마지막 기록',
+      pane={{ state: pane, resize: paneDrag, label: '그날 요약 패널', title: longDate(shownDate), sub: pickedDate ? '그래프에서 고른 날' : days === 1 ? '조회한 날' : '기간의 마지막 기록',
         children: <>
           {loadingDay && !shownDay?.hasRecords ? <SourceLoading className="h-28" />
             : shownDay?.hasRecords ? <DayDetail plain day={shownDay} />

@@ -48,21 +48,25 @@
   /* A running measurement. */
   --color-live: #2eb67d;
 
-  /* Calm session buttons: tinted start/resume and a red-text stop instead of solid fills. */
+  /* Calm green (2026-12-02: no solid green areas): start/resume and the main buttons are tinted, stop is red text.
+     soft-strong marks the chosen one among tinted cells (the first and last day of a range). */
   --color-primary-soft: #e3f3ec;
+  --color-primary-soft-strong: #c9e8d8;
   --color-primary-soft-text: #0a5c41;
   --color-primary-soft-border: #a3d4bf;
 
-  /* Dark sidebar, title bar and mini bar: the same deep green in both themes. */
-  --color-sidebar: #133a31;
-  --color-sidebar-deep: #0d2b24;
-  --color-sidebar-ink: rgb(255 255 255 / 0.84);
-  --color-sidebar-muted: rgb(255 255 255 / 0.62);
-  --color-sidebar-hover: rgb(255 255 255 / 0.08);
-  --color-sidebar-active: #1e7d62;
-  --color-sidebar-line: rgb(255 255 255 / 0.11);
-  --color-titlebar: #0d2b24;
-  --color-titlebar-ink: rgb(255 255 255 / 0.78);
+  /* Sidebar and overlay: a near-white green; title bar: white (2026-12-02, the deep green before). The chosen menu is a
+     light green with dark green text. The dark theme uses greys (below). */
+  --color-sidebar: #f5faf7;
+  --color-sidebar-ink: #3d3c3d;
+  --color-sidebar-strong: #1d1c1d;
+  --color-sidebar-muted: #6b6a6b;
+  --color-sidebar-hover: rgb(10 92 65 / 0.06);
+  --color-sidebar-active: #dcefe5;
+  --color-sidebar-active-ink: #0a5c41;
+  --color-sidebar-line: #e3ebe6;
+  --color-titlebar: #ffffff;
+  --color-titlebar-ink: #616061;
 
   /* Scrollbar bar (index.css). */
   --color-scrollbar: #c9c9c9;
@@ -109,12 +113,19 @@
   --color-nav-active: #2b2e33;
   --color-live: #3cc98c;
   --color-primary-soft: #173a2f;
+  --color-primary-soft-strong: #1f5442;
   --color-primary-soft-text: #a3e9cc;
   --color-primary-soft-border: #2a6551;
-  --color-sidebar: #0f2420;
-  --color-sidebar-deep: #0a1916;
-  --color-sidebar-active: #1d6b54;
-  --color-titlebar: #0a1916;
+  --color-sidebar: #16191c;
+  --color-sidebar-ink: #c9cacc;
+  --color-sidebar-strong: #e1e2e3;
+  --color-sidebar-muted: #8e9093;
+  --color-sidebar-hover: rgb(255 255 255 / 0.06);
+  --color-sidebar-active: #173a2f;
+  --color-sidebar-active-ink: #a3e9cc;
+  --color-sidebar-line: #2c2f33;
+  --color-titlebar: #1a1d21;
+  --color-titlebar-ink: #a0a1a3;
   --color-scrollbar: #4a4d52;
   --color-scrollbar-hover: #64676c;
   --color-scrollbar-button-hover: #2b2e33;

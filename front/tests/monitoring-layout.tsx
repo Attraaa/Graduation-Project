@@ -1,9 +1,8 @@
 import { useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { MemoryRouter } from 'react-router-dom';
-import Sidebar from '../src/components/Sidebar';
 import { DialogProvider } from '../src/components/AppDialog';
-import WindowTitleBar from '../src/components/layout/WindowTitleBar';
+import AppFrame from '../src/components/layout/AppFrame';
 import { emptyEyeSnapshot } from '../src/features/eye/measurement';
 import { initialKeyboardSnapshot } from '../src/features/keyboard/monitorTypes';
 import { createMonitorSnapshot } from '../src/features/posture/monitorTypes';
@@ -44,10 +43,10 @@ function Fixture() {
     keyboard: { ...keyboard, snapshot: { ...initialKeyboardSnapshot, phase: 'ready', scores: [100, 70, 100],
       counts: [{ code: 'KeyF', context: 'plain', verdict: 'preferred', finger: 'left:index', reason: 'preferred-finger', count: 62, date: '2026-11-27' }] }, remap() {} },
   } as unknown as MonitoringState;
-  // The app frame of components/layout/AppLayout.tsx (Slack layout, 2026-12-01) without its data providers.
-  return <div className="desktop-window"><WindowTitleBar />
+  // The app frame of components/layout/AppLayout.tsx (AppFrame: the sidebar beside the window strip and page) without its data providers.
+  return <div className="desktop-window">
     <MonitoringContext.Provider value={tracking}><MeasurementEndProvider>
-      <div className="app-shell h-screen"><Sidebar /><main className="app-content" data-focus-region><Dashboard /></main></div>
+      <AppFrame><Dashboard /></AppFrame>
     </MeasurementEndProvider></MonitoringContext.Provider>
   </div>;
 }

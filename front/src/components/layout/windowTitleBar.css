@@ -1,19 +1,22 @@
-/* The sidebar's deep green in both themes (Slack layout, 2026-12-01); the native caption buttons use the same colour. */
+/* The row the native caption buttons sit on; drag it to move the window. White, dark grey in the dark theme, with a line
+   under it. Since 2026-12-02 it has no icon or title, and the signed-in frame puts it above the page only, beside the
+   sidebar that runs to the top (AppFrame). The caption buttons use the same colour and end one pixel higher, so the line
+   runs under them too (windowAppearance.ts). */
 .window-titlebar {
   height: 36px;
   flex-shrink: 0;
   display: flex;
   align-items: center;
   gap: 8px;
-  padding: 0 148px 0 14px;
+  padding: 0 148px 0 6px;
+  border-bottom: 1px solid var(--color-border);
   background: var(--color-titlebar);
   color: var(--color-titlebar-ink);
-  font-size: 12px;
   user-select: none;
   -webkit-app-region: drag;
 }
-.window-titlebar img { width: 16px; height: 16px; border-radius: 4px; }
-.window-titlebar span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-/* Full-height routes occupy the space below the native controls overlay. */
+/* Without the line (sign-in screens): the strip and the page are the same colour, so the window reads as one surface. */
+.window-titlebar.is-plain { border-bottom-color: transparent; }
+/* Sign-in screens fill the space below the strip (AuthFrame); the signed-in frame sizes itself (shell.css). */
 .desktop-window .h-screen { height: calc(100vh - 36px); }
 .desktop-window .min-h-screen { min-height: calc(100vh - 36px); }

@@ -1,6 +1,6 @@
-import { useEffect, useId, useLayoutEffect, useRef, type ReactNode } from 'react';
+import { useEffect, useId, useLayoutEffect, useRef, useSyncExternalStore, type KeyboardEvent, type ReactNode } from 'react';
 import { PanelRightClose, PanelRightOpen, X } from 'lucide-react';
-import { paneWidth, type PaneSize, type PaneState } from './pane';
+import { clampPane, paneLimits, type LiveWidth, type PaneDrag, type PaneSize, type PaneState } from './pane';
 
 export interface PaneProps {
   state: PaneState;
@@ -10,12 +10,16 @@ export interface PaneProps {
   /** Name of the header button that opens and closes the pane. */
   label: string;
   size?: PaneSize;
+  /** The pane's edge can be dragged (home, 2026-12-02): the screen's usePaneDrag, which also snaps it (pane.ts). */
+  resize?: PaneDrag;
   children: ReactNode;
 }
 
+const NO_DRAG: LiveWidth = { get: () => null, subscribe: () => () => {} };
+
 /**
  * One screen of the app (Slack layout): a header with the title and actions, optional tabs, the body, an optional
- * footer (the home control bar) and the right pane. The body is the scrolling element (`data-scroll-root`).
+ * footer and the right pane. The body is the scrolling element (`data-scroll-root`).
  */
 export default function Page({ title, icon, sub, actions, tabs, pane, foot, fixed = false, children }: {
   title: ReactNode; icon?: ReactNode; sub?: ReactNode; actions?: ReactNode; tabs?: ReactNode; pane?: PaneProps;
@@ -51,7 +55,7 @@ export default function Page({ title, icon, sub, actions, tabs, pane, foot, fixe
     if (!overlayOpen) return;
     opener.current = document.activeElement instanceof HTMLElement && document.activeElement !== document.body ? document.activeElement : null;
     close.current?.focus();
-    const onKey = (event: KeyboardEvent) => {
+    const onKey = (event: globalThis.KeyboardEvent) => {
       if (event.key !== 'Escape' || document.querySelector('dialog[open]')) return;
       hide.current?.();
       giveBack();
@@ -60,13 +64,31 @@ export default function Page({ title, icon, sub, actions, tabs, pane, foot, fixe
     return () => window.removeEventListener('keydown', onKey);
   }, [overlayOpen]);
 
+  // Beside the body a resizable pane shows its dragged width within the limits (while dragged, the live width); over
+  // the body (drawer) its default.
+  const limits = paneLimits(size, pane?.state.width ?? 0, pane?.resize?.wide);
+  const resizable = !!pane?.resize && pane.state.open && !pane.state.overlay;
+  const shown = resizable && pane.state.custom !== null ? clampPane(pane.state.custom, limits) : limits.base;
+  const live = pane?.resize?.live ?? NO_DRAG;
+  const dragged = useSyncExternalStore(live.subscribe, live.get);
+  // A vertical splitter: left makes the pane wider, right narrower (Shift: larger steps), Home and End its narrowest
+  // and widest. The keys stay within the limits and do not snap; closing it and 나란히 보기 have their own buttons.
+  const edgeKey = (event: KeyboardEvent<HTMLDivElement>) => {
+    const step = event.shiftKey ? 64 : 16;
+    const next = event.key === 'ArrowLeft' ? shown + step : event.key === 'ArrowRight' ? shown - step
+      : event.key === 'Home' ? limits.min : event.key === 'End' ? limits.max : null;
+    if (next === null || !pane) return;
+    event.preventDefault();
+    pane.state.resize(clampPane(next, limits));
+  };
+
   const toggleButton = pane && <button ref={toggle} type="button" className="ui-btn is-ghost is-icon" aria-controls={pane.state.open ? paneId : undefined}
     aria-expanded={pane.state.open} aria-label={pane.label} title={pane.label} onClick={pane.state.toggle}>
     {pane.state.open ? <PanelRightClose size={18} /> : <PanelRightOpen size={18} />}
   </button>;
   return (
     <div ref={page} className="page" data-pane-mode={pane?.state.overlay ? 'overlay' : 'inline'}
-      style={pane ? { ['--pane-w' as string]: `${paneWidth(size, pane.state.width)}px` } : undefined}>
+      style={pane ? { ['--pane-w' as string]: `${dragged ?? shown}px` } : undefined}>
       <div className="page-main">
         <header className="page-head">
           <h1>{icon}{title}</h1>
@@ -79,6 +101,9 @@ export default function Page({ title, icon, sub, actions, tabs, pane, foot, fixe
       </div>
       {overlayOpen && <div className="page-scrim" aria-hidden="true" onClick={() => { pane.state.hide(); giveBack(); }} />}
       {pane?.state.open && <aside id={paneId} className="page-pane" aria-label={pane.label}>
+        {resizable && <div role="separator" tabIndex={0} aria-orientation="vertical" aria-controls={paneId} aria-label={`${pane.label} 너비`}
+          aria-valuemin={limits.min} aria-valuemax={limits.max} aria-valuenow={dragged ?? shown} title="끌어서 너비 조절"
+          className="pane-edge" onPointerDown={event => pane.resize?.begin(event, shown)} onKeyDown={edgeKey} />}
         <header className="pane-head">
           <div><h2>{pane.title}</h2>{pane.sub && <small>{pane.sub}</small>}</div>
           <button ref={close} type="button" className="ui-btn is-ghost is-icon" aria-label={`${pane.label} 닫기`} title="닫기"

@@ -178,7 +178,7 @@ export default function CameraSettingsPanel({ selection, keyboardStatus }: { sel
     <button type="button" onClick={() => changeGrid({ turns: (grid.turns + 2) % 4 })}><RotateCw size={17} />180° 회전</button>
   </>;
   return <div className="camera-settings-app" onClick={() => { if (menu) setMenu(null); }}>
-    <WindowTitleBar title="카메라 설정 · Moti" />
+    <WindowTitleBar />
     <main className="camera-settings-main">
       <section className="camera-preview-area" aria-label="카메라 설정 미리보기">
         <header className="camera-settings-header"><h1><Video size={17} />카메라 설정</h1><p>{getLearningMode(camera.modeId).title} <span>·</span> {camera.cameraLabel}</p></header>

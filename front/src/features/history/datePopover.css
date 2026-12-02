@@ -10,7 +10,7 @@
 .date-grid > button:disabled { opacity: .35; cursor: default; }
 .date-grid > button[data-today="true"] { color: var(--color-primary); font-weight: 800; }
 .date-grid > button[data-between="true"] { background: var(--color-primary-soft); }
-.date-grid > button[data-edge="true"] { background: var(--color-primary); color: var(--color-on-primary); font-weight: 800; }
+.date-grid > button[data-edge="true"] { background: var(--color-primary-soft-strong); color: var(--color-primary-soft-text); font-weight: 800; }
 .date-grid > button:focus-visible { outline: 2px solid var(--color-secondary); outline-offset: 1px; }
 .date-grid .dots { display: flex; height: 4px; gap: 2px; }
 .date-grid .dots i { width: 4px; height: 4px; border-radius: 50%; }

@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from 'react';
 import { Check } from 'lucide-react';
 import motiIconUrl from '../../assets/moti-icon.svg';
+import WindowTitleBar from '../../components/layout/WindowTitleBar';
 import './auth.css';
 
 /**
@@ -10,8 +11,9 @@ import './auth.css';
 export default function AuthFrame({ title, icon, sub, hero = false, foot, children }: {
   title: string; icon?: ReactNode; sub?: ReactNode; hero?: boolean; foot?: ReactNode; children: ReactNode;
 }) {
-  return (
-    // A fixed height that scrolls inside, so the window title bar above never scrolls away.
+  // A fixed height that scrolls inside, so the window strip above never scrolls away.
+  return <>
+    <WindowTitleBar line={false} />
     <div className="auth-page h-screen w-screen">
       <div className="auth-card">
         {hero && <div className="auth-hero" aria-hidden="true"><img src={motiIconUrl} alt="" draggable={false} /></div>}
@@ -23,7 +25,7 @@ export default function AuthFrame({ title, icon, sub, hero = false, foot, childr
         </div>
       </div>
     </div>
-  );
+  </>;
 }
 
 /** A six-digit code as six boxes. The real input lies over them, so typing, pasting and screen readers all use it. */

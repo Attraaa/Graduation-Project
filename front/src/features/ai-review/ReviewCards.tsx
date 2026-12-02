@@ -10,7 +10,7 @@ const AREA_COLOR: Record<AiReviewSection['key'], string> = {
 export function BotMessage({ time, children, label }: { time?: string; children: ReactNode; label: string }) {
   return (
     <article aria-label={label} className="grid grid-cols-[36px_minmax(0,1fr)] gap-x-2.5 py-2">
-      <span aria-hidden="true" className="grid h-9 w-9 place-items-center rounded-lg bg-primary text-on-primary"><Sparkles size={18} /></span>
+      <span aria-hidden="true" className="grid h-9 w-9 place-items-center rounded-lg bg-primary-soft text-primary-soft-text"><Sparkles size={18} /></span>
       <div className="min-w-0 space-y-2">
         <p className="flex flex-wrap items-baseline gap-x-1.5">
           <b className="text-sm font-extrabold text-heading">Moti 총평</b>

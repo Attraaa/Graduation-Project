@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { CalendarDays, ChevronLeft, ChevronRight } from 'lucide-react';
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import Page from '../components/layout/Page';
-import { usePane } from '../components/layout/pane';
+import { usePane, usePaneResize } from '../components/layout/pane';
 import { SourceError } from '../features/dashboard/SourceState';
 import { clockText, dayHeading, longDate } from '../features/dashboard/format';
 import { pastDateOrNull } from '../features/dashboard/summary';
@@ -40,6 +40,7 @@ const LearningHistory = () => {
   const [view, setView] = useState<CalendarView>('week');
   const [picked, setPicked] = useState<string | null>(null);
   const pane = usePane('history');
+  const paneDrag = usePaneResize(pane, 'wide');
   const { byDate, hasLoadedCameraRecords, status, retryHistory, retryKeyboard } = useHistoryData(view, date, today);
   const loading = status.history === 'loading' || status.keyboard === 'loading';
   const calendarStatus = loading ? 'loading' : status.history === 'ready' && status.keyboard === 'ready' ? 'ready' : 'error';
@@ -87,11 +88,11 @@ const LearningHistory = () => {
         <button type="button" aria-label="다음 기간" className="ui-btn is-icon" disabled={!canMoveForward(view, date, today)}
           onClick={() => choose(movePeriod(view, date, 1, today))}><ChevronRight size={16} /></button>
       </>}
-      pane={{ state: pane, size: 'wide', label: '기록 상세 패널', title: selected ? recordTitle(selected) : '기록 상세',
+      pane={{ state: pane, size: 'wide', resize: paneDrag, label: '기록 상세 패널', title: selected ? recordTitle(selected) : '기록 상세',
         sub: selected ? longDate(selectedDate) : undefined,
         children: selected ? <RecordDetail entry={selected} query={detail} />
           : <p className="text-sm text-muted">{calendarStatus === 'loading' ? '기록을 불러오는 중이에요' : '기록을 고르면 여기에 보여요.'}</p> }}>
-      <div className="mx-auto max-w-4xl space-y-1">
+      <div className="space-y-1">
         {view === 'week'
           ? <WeekStrip days={days} selected={date} recordsStatus={calendarStatus} focusSelected={focusDate} onSelect={chooseInStrip} />
           : <HistoryCalendar days={days} blanks={leadingBlanks(view, dates)} selected={date}
