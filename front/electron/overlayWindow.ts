@@ -117,7 +117,7 @@ export class OverlayWindow {
     const initial = fitOverlay(saved ? { ...saved, ...size } : { ...size, x: area.x + area.width - size.width - 20, y: area.y + 80 }, area);
     // Windows' invisible resize frame can shrink a fixed, frameless window during creation or a bounds change.
     const w = this.deps.create({ ...initial, frame: false, thickFrame: false, transparent: false, resizable: false, maximizable: false, minimizable: false,
-      alwaysOnTop: true, skipTaskbar: true, show: false, backgroundColor: '#133a31', title: 'Moti · 오버레이',
+      alwaysOnTop: true, skipTaskbar: true, show: false, backgroundColor: '#f0f7f4', title: 'Moti · 오버레이',
       webPreferences: { preload: this.deps.preload, additionalArguments: ['--moti-overlay'], partition: 'moti-overlay', contextIsolation: true, nodeIntegration: false, backgroundThrottling: false } });
     this.window = w;
     w.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));

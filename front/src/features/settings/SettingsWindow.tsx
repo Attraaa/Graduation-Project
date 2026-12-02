@@ -19,7 +19,7 @@ import './settingsWindow.css';
 type Theme = 'light' | 'dark';
 // Each tile always shows its own theme, so it carries that theme's colours instead of the current tokens.
 const THEMES: Record<Theme, { name: string; page: string; line: string; ink: string; bar: string }> = {
-  light: { name: '라이트', page: '#ffffff', line: '#e2e2e2', ink: '#1d1c1d', bar: '#133a31' },
+  light: { name: '라이트', page: '#ffffff', line: '#e5e8ef', ink: '#2b3440', bar: '#d4ede2' },
   dark: { name: '다크', page: '#1a1d21', line: '#35373b', ink: '#d1d2d3', bar: '#0f2420' },
 };
 const SOUNDS = [{ id: 'soft', name: '끄기' }, { id: 'normal', name: '켜기' }];

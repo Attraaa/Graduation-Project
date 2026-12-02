@@ -1,4 +1,4 @@
-/* The sidebar's deep green in both themes (Slack layout, 2026-12-01); the native caption buttons use the same colour. */
+/* The sidebar colour (pale mint in light, deep green in dark; pastel 2026-12-02); the native caption buttons use the same colour. */
 .window-titlebar {
   height: 36px;
   flex-shrink: 0;

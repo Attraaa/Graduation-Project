@@ -1,90 +1,98 @@
-/* Shared palette (Slack layout, 2026-12-01): prefer semantic classes (bg-surface, text-heading, border-border)
-   in common components so theme changes have one source of truth. */
+/* Shared palette (Slack layout 2026-12-01, pastel 2026-12-02): prefer semantic classes (bg-surface, text-heading,
+   border-border) in common components so theme changes have one source of truth. */
 @theme {
-  --color-brand: #26c281;
+  --color-brand: #4fbf95;
   /* Accent: buttons that do the main thing, switches, selected tabs. */
-  --color-primary: #0b7a57;
-  --color-primary-hover: #096a4b;
-  --color-primary-border: #096a4b;
+  --color-primary: #3e9e83;
+  --color-primary-hover: #378f76;
+  --color-primary-border: #378f76;
   --color-on-primary: #ffffff;
   /* Links and focus rings. */
-  --color-secondary: #1264a3;
-  --color-secondary-border: #0f568c;
-  --color-secondary-text: #1264a3;
-  --color-danger: #e01e5a;
-  --color-danger-border: #c0174b;
-  --color-danger-text: #c0174b;
-  --color-warning: #ecb22e;
-  --color-warning-border: #b7861a;
-  --color-warning-foreground: #1d1c1d;
-  --color-button-primary: #0b7a57;
-  --color-button-secondary: #1264a3;
-  --color-button-danger: #e01e5a;
+  --color-secondary: #5b8fd6;
+  --color-secondary-border: #4a7ec4;
+  --color-secondary-text: #3a70bb;
+  --color-danger: #d9577d;
+  --color-danger-border: #c4466b;
+  --color-danger-text: #c4466b;
+  --color-warning: #f6c96b;
+  --color-warning-border: #dba948;
+  --color-warning-foreground: #4a3a12;
+  --color-button-primary: #3e9e83;
+  --color-button-secondary: #5b8fd6;
+  --color-button-danger: #d9577d;
   --color-surface: #ffffff;
-  --color-surface-muted: #f8f8f8;
-  --color-surface-strong: #f1f1f1;
+  --color-surface-muted: #f7f8fb;
+  --color-surface-strong: #eff2f7;
   --color-background: #ffffff;
-  --color-border: #e2e2e2;
-  --color-border-strong: #c9c9c9;
-  --color-heading: #1d1c1d;
-  --color-muted: #616061;
-  --color-text: #1d1c1d;
-  --color-text-light: #8f8e8f;
+  --color-border: #e5e8ef;
+  --color-border-strong: #cfd5de;
+  --color-heading: #2b3440;
+  --color-muted: #6b7482;
+  --color-text: #333c48;
+  --color-text-light: #959daa;
 
-  /* Mode colours (Slack palette). Blink rate is a count, not a score: its own purple (2026-11-28). */
-  --color-mode-upper: #2eb67d;
-  --color-mode-shoulder: #ecb22e;
-  --color-mode-keyboard: #36c5f0;
-  --color-mode-eye: #e01e5a;
-  --color-mode-blink: #8b7cf6;
-  --color-mode-upper-soft: #dff3e9;
-  --color-mode-shoulder-soft: #fcf1d6;
-  --color-mode-keyboard-soft: #e3f6fd;
-  --color-mode-eye-soft: #fce4ec;
-  --color-mode-blink-soft: #eeebfe;
-  --color-track: #ececec;
+  /* Mode colours (pastel). Blink rate is a count, not a score: its own lavender (2026-11-28). */
+  --color-mode-upper: #7dd3b0;
+  --color-mode-shoulder: #f7cd73;
+  --color-mode-keyboard: #86c9f0;
+  --color-mode-eye: #f39bb5;
+  --color-mode-blink: #b4a7f6;
+  --color-mode-upper-soft: #e9f8f1;
+  --color-mode-shoulder-soft: #fef5e1;
+  --color-mode-keyboard-soft: #e9f5fd;
+  --color-mode-eye-soft: #fdecf1;
+  --color-mode-blink-soft: #f2effe;
+  --color-track: #eceff4;
   /* Hover and pressed rows on light surfaces. */
-  --color-nav-active: #f1f1f1;
+  --color-nav-active: #eff2f7;
   /* A running measurement. */
-  --color-live: #2eb67d;
+  --color-live: #5cc79d;
 
   /* Calm session buttons: tinted start/resume and a red-text stop instead of solid fills. */
-  --color-primary-soft: #e3f3ec;
-  --color-primary-soft-text: #0a5c41;
-  --color-primary-soft-border: #a3d4bf;
+  --color-primary-soft: #e6f5ef;
+  --color-primary-soft-text: #2f7a63;
+  --color-primary-soft-border: #b5e0cf;
 
-  /* Dark sidebar, title bar and mini bar: the same deep green in both themes. */
-  --color-sidebar: #133a31;
-  --color-sidebar-deep: #0d2b24;
-  --color-sidebar-ink: rgb(255 255 255 / 0.84);
-  --color-sidebar-muted: rgb(255 255 255 / 0.62);
-  --color-sidebar-hover: rgb(255 255 255 / 0.08);
-  --color-sidebar-active: #1e7d62;
-  --color-sidebar-line: rgb(255 255 255 / 0.11);
-  --color-titlebar: #0d2b24;
-  --color-titlebar-ink: rgb(255 255 255 / 0.78);
+  /* Sidebar, title bar and mini bar: pale mint in the light theme, deep green in the dark theme. */
+  --color-sidebar: #f0f7f4;
+  --color-sidebar-deep: #e4f1eb;
+  --color-sidebar-ink: #3b5149;
+  --color-sidebar-strong: #23413a;
+  --color-sidebar-muted: #667c74;
+  --color-sidebar-alert: #c4466b;
+  --color-sidebar-hover: rgb(59 81 73 / 0.07);
+  --color-sidebar-press: rgb(59 81 73 / 0.13);
+  --color-sidebar-track: rgb(59 81 73 / 0.14);
+  --color-sidebar-active: #d4ede2;
+  --color-sidebar-line: rgb(59 81 73 / 0.1);
+  --color-sidebar-scrollbar: rgb(59 81 73 / 0.2);
+  --color-sidebar-scrollbar-hover: rgb(59 81 73 / 0.32);
+  --color-titlebar: #e4f1eb;
+  --color-titlebar-ink: rgb(35 65 58 / 0.78);
 
   /* Scrollbar bar (index.css). */
-  --color-scrollbar: #c9c9c9;
-  --color-scrollbar-hover: #a3a3a3;
-  --color-scrollbar-button-hover: #ececec;
+  --color-scrollbar: #cfd5de;
+  --color-scrollbar-hover: #aeb6c2;
+  --color-scrollbar-button-hover: #eceff4;
 }
 
 .dark-theme {
-  --color-primary: #2fb486;
-  --color-primary-hover: #44c497;
-  --color-primary-border: #2a9a73;
-  --color-on-primary: #04241a;
-  --color-secondary: #59a9e6;
-  --color-secondary-border: #4a95cf;
-  --color-secondary-text: #59a9e6;
-  --color-danger: #f04f7d;
-  --color-danger-border: #d63a67;
-  --color-danger-text: #ff7aa0;
-  --color-warning: #f2c14a;
-  --color-warning-border: #c99a2a;
-  --color-button-primary: #2fb486;
-  --color-button-danger: #f04f7d;
+  --color-primary: #4a8f76;
+  --color-primary-hover: #559c82;
+  --color-primary-border: #3f7d67;
+  --color-on-primary: #ffffff;
+  --color-secondary: #5a8fc4;
+  --color-secondary-border: #4c7fb2;
+  --color-secondary-text: #7fa9d4;
+  --color-danger: #b85a76;
+  --color-danger-border: #a14d66;
+  --color-danger-text: #e38fa8;
+  --color-warning: #b8964a;
+  --color-warning-border: #9c7e3c;
+  --color-warning-foreground: #1f1808;
+  --color-button-primary: #4a8f76;
+  --color-button-secondary: #5a8fc4;
+  --color-button-danger: #b85a76;
   --color-surface: #1a1d21;
   --color-surface-muted: #222529;
   --color-surface-strong: #2b2e33;
@@ -95,26 +103,37 @@
   --color-muted: #a0a1a3;
   --color-text: #d1d2d3;
   --color-text-light: #7c7d80;
-  --color-mode-upper: #3cc98c;
-  --color-mode-shoulder: #f2c14a;
-  --color-mode-keyboard: #4fcef3;
-  --color-mode-eye: #f0507d;
-  --color-mode-blink: #a397f8;
-  --color-mode-upper-soft: #183b2e;
-  --color-mode-shoulder-soft: #3a3013;
-  --color-mode-keyboard-soft: #12313c;
-  --color-mode-eye-soft: #3d1a26;
-  --color-mode-blink-soft: #2a2550;
+  --color-mode-upper: #4a8f76;
+  --color-mode-shoulder: #b8964a;
+  --color-mode-keyboard: #5a8fb3;
+  --color-mode-eye: #b56f86;
+  --color-mode-blink: #8a80c4;
+  --color-mode-upper-soft: #1a2e27;
+  --color-mode-shoulder-soft: #302a1a;
+  --color-mode-keyboard-soft: #1a2a35;
+  --color-mode-eye-soft: #322128;
+  --color-mode-blink-soft: #26243a;
   --color-track: #34373c;
   --color-nav-active: #2b2e33;
-  --color-live: #3cc98c;
-  --color-primary-soft: #173a2f;
-  --color-primary-soft-text: #a3e9cc;
-  --color-primary-soft-border: #2a6551;
+  --color-live: #4a8f76;
+  --color-primary-soft: #173229;
+  --color-primary-soft-text: #86c2a8;
+  --color-primary-soft-border: #2a5244;
   --color-sidebar: #0f2420;
   --color-sidebar-deep: #0a1916;
-  --color-sidebar-active: #1d6b54;
+  --color-sidebar-ink: rgb(255 255 255 / 0.84);
+  --color-sidebar-strong: #ffffff;
+  --color-sidebar-muted: rgb(255 255 255 / 0.62);
+  --color-sidebar-alert: #ffb3c7;
+  --color-sidebar-hover: rgb(255 255 255 / 0.08);
+  --color-sidebar-press: rgb(255 255 255 / 0.18);
+  --color-sidebar-track: rgb(255 255 255 / 0.18);
+  --color-sidebar-active: #235446;
+  --color-sidebar-line: rgb(255 255 255 / 0.11);
+  --color-sidebar-scrollbar: rgb(255 255 255 / 0.24);
+  --color-sidebar-scrollbar-hover: rgb(255 255 255 / 0.36);
   --color-titlebar: #0a1916;
+  --color-titlebar-ink: rgb(255 255 255 / 0.78);
   --color-scrollbar: #4a4d52;
   --color-scrollbar-hover: #64676c;
   --color-scrollbar-button-hover: #2b2e33;
