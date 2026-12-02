@@ -16,7 +16,6 @@ import { useMonitoring } from '../features/session/monitoringContext';
 import { modeName, otherMode, type MonitoringMode } from '../features/session/modes';
 import '../features/dashboard/dashboard.css';
 
-const SUB = { upper_body: '목 · 좌우 균형 · 깜빡임', keyboard: '권장 손가락 판정' };
 const Guidance = ({ mode }: { mode: MonitoringMode }) => mode === 'upper_body' ? <CameraGuidance /> : <KeyboardGuidance />;
 
 /**
@@ -115,7 +114,7 @@ const Dashboard = () => {
       upper_body: <UpperCard key="upper_body" className="dashboard-card" onStop={end} chart={<LiveScoreChart points={upper.trend} />} />,
       keyboard: <KeyboardCard key="keyboard" className="dashboard-card" onStop={end} chart={<LiveScoreChart points={keyboard.trend} keyboard />} />,
     };
-    return <Page title="나란히 보기" icon={<Columns2 size={17} />} sub="상체와 키보드를 같은 크기로" fixed
+    return <Page title="나란히 보기" icon={<Columns2 size={17} />} fixed
       actions={<button type="button" className="ui-btn" onClick={() => setHomeLayout('focus')}><Square size={14} />하나씩 보기</button>}>
       <h2 className="sr-only">학습</h2>
       <SplitView drag={drag}>{cards[mode]}{cards[other]}</SplitView>
@@ -123,7 +122,7 @@ const Dashboard = () => {
   }
   const session = mode === 'upper_body' ? upper : keyboard;
   const otherRunning = (other === 'upper_body' ? upper : keyboard).controls.isRunning;
-  return <Page title={modeName(mode)} icon={<ModeIcon mode={mode} size={17} />} sub={SUB[mode]} fixed
+  return <Page title={modeName(mode)} icon={<ModeIcon mode={mode} size={17} />} fixed
     actions={<>
       <button type="button" className="ui-btn" onClick={() => setHomeLayout('split')}><Columns2 size={15} />나란히 보기</button>
       <CameraButton mode={mode} collapse={false} />

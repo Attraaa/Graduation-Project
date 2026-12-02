@@ -18,6 +18,8 @@
 .auth-row > .ui-btn { --btn-h: 38px; border-radius: 8px; }
 .auth-acts { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .auth-form .ui-btn.is-wide, .auth-acts .ui-btn { --btn-h: 38px; width: 100%; border-radius: 8px; }
+/* The main button of each sign-in screen (시작하기, 가입하기, …) is a light green fill without a border (2026-12-02). */
+.auth-card .ui-btn.is-primary { border-color: transparent; }
 .auth-msg { margin-top: -4px; font-size: 12px; font-weight: 600; }
 .auth-msg.is-ok { color: var(--color-primary-soft-text); }
 .auth-msg.is-error { color: var(--color-danger-text); }

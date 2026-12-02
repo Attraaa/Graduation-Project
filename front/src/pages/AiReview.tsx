@@ -116,7 +116,7 @@ export default function AiReview() {
   </div>;
 
   return (
-    <Page title="AI 총평" icon={<Sparkles size={17} />} sub="기록으로 앱이 계산한 숫자에 습관 제안을 붙여요" foot={composer}
+    <Page title="AI 총평" icon={<Sparkles size={17} />} foot={composer}
       pane={{ state: pane, resize: paneDrag, label: '주변 병원 찾기 패널', title: '주변 병원 찾기', children: <NearbyHospitals /> }}>
       <div className="flex min-h-full flex-col justify-end">
         <div className="ui-divider"><span>{selectedDates}</span></div>

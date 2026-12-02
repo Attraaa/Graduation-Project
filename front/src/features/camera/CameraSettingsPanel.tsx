@@ -1,6 +1,5 @@
 import { useEffect, useId, useRef, useState, type CSSProperties, type PointerEvent, type ReactNode } from 'react';
 import { CameraOff, CircleCheck, FlipHorizontal2, FlipVertical2, LoaderCircle, RotateCw, RotateCcw, ScanLine, Hand, MousePointer2, Maximize, Minus, Plus, TriangleAlert, Video } from 'lucide-react';
-import { getLearningMode } from '../../data/modes';
 import { useCameraSettings } from './context';
 import { defaultQuad, validQuad, type GridSettings, type Point, type Quad } from './profile';
 import { displayedGrid, gridPolygons } from './grid';
@@ -181,7 +180,7 @@ export default function CameraSettingsPanel({ selection, keyboardStatus }: { sel
     <WindowTitleBar />
     <main className="camera-settings-main">
       <section className="camera-preview-area" aria-label="카메라 설정 미리보기">
-        <header className="camera-settings-header"><h1><Video size={17} />카메라 설정</h1><p>{getLearningMode(camera.modeId).title} <span>·</span> {camera.cameraLabel}</p></header>
+        <header className="camera-settings-header"><h1><Video size={17} />카메라 설정</h1></header>
         <div className="camera-preview-stage"><div ref={image} className={`camera-preview-image${panning ? ' is-panning' : ''}`} data-tool={tool} style={{ '--preview-ratio': ratio } as CSSProperties}
           onPointerDownCapture={beginPan} onPointerMoveCapture={movePan} onPointerUpCapture={finishPan} onPointerCancelCapture={finishPan} onLostPointerCapture={finishPan}
           onAuxClick={event => { if (event.button === 1) event.preventDefault(); }}>

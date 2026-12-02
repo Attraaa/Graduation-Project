@@ -702,3 +702,13 @@ macOS `bash scripts/moti.sh check`에서 타입·린트, 프론트 264개(상세
 
 - `WindowTitleBar`에 `line`(기본 `true`)을 넣고, `false`이면 `is-plain`으로 아래 선을 투명하게 합니다(높이 36px은 그대로라 창 버튼 영역 35px과의 맞춤이 바뀌지 않음). `AuthFrame`이 `line={false}`로 그려 로그인·회원가입·아이디 찾기·비밀번호 재설정에는 선이 없고, 앱 안(`AppFrame`)과 카메라 설정 창은 지금처럼 선이 있습니다. 제목 표시줄과 로그인 배경이 같은 색(라이트 흰색, 다크 `#1a1d21`)이라 한 면으로 보입니다.
 - **시험:** `monitoring-layout.browser.mjs`가 로그인 화면에서 선이 투명하고 로그인 뒤에는 보이는지 확인합니다. 대역 서버로 전체 통과, 이 컴퓨터의 Linux 작업 공간에서 `tsc -b --force`·ESLint 통과. 실제 Electron 창의 창 버튼 밑은 확인하지 못했습니다.
+
+### 같은 날 이어서: 로그인 계열 주 버튼의 테두리 없애기
+
+- `features/auth/auth.css`에 `.auth-card .ui-btn.is-primary { border-color: transparent; }`를 넣었습니다. 시작하기·가입하기·아이디 찾기·비밀번호 재설정 단계 버튼이 테두리 없는 옅은 초록(다크는 짙은 초록) 채움이 됩니다. 테두리 폭은 남아 있어 버튼 크기는 그대로이고, 키보드 포커스 표시는 지금처럼 보입니다. 앱 안의 `.ui-btn.is-primary`는 바꾸지 않았습니다.
+- **확인한 것:** 로그인·회원가입 화면을 라이트·다크에서 보고 주 버튼 테두리 색이 투명한지 확인했으며, `monitoring-layout.browser.mjs` 전체가 대역 서버로 통과했습니다.
+
+### 같은 날 이어서: 작은 설명 글 지우기
+
+- 사용자가 고른 설명 글을 지웠습니다. `Dashboard.tsx`의 `SUB`(하나씩 보기 머리줄)와 나란히 보기의 `sub`, `AiReview.tsx`의 `sub`, `Login.tsx`의 `AuthFrame sub`, `UpperBodyPanel.tsx`의 `SectionHeading note`(자세·눈·측정 품질·기록; 제목만 남는 `h2`로 줄임), `CameraSettingsPanel.tsx` 머리줄의 모드·카메라 이름 줄(쓰지 않게 된 `getLearningMode` 가져오기와 `cameraSettings.css`의 `.camera-settings-header p` 규칙도 지움)입니다. 카메라 이름(`cameraLabel`)은 카메라 맥락에 그대로 남겨 두었습니다. `Page`·`AuthFrame`의 `sub` 자리는 통계·학습이력의 날짜와 다른 로그인 계열 화면이 계속 씁니다.
+- **확인한 것:** 홈(상체·키보드)·AI 총평·로그인·통계 화면에 지운 글이 없는지 확인했고, `monitoring-layout.browser.mjs` 전체와 단위 시험(바꾸기 전과 같은 271개 통과, 실패 11개는 컨테이너 환경 때문)이 통과했습니다. 이 컴퓨터의 Linux 작업 공간에서 `tsc -b --force`·ESLint 통과.

@@ -33,7 +33,7 @@ const Login = () => {
 
   return (
     // App-template card with the logo band (2026-12-01); the sign-up link at the bottom as in the Slack design.
-    <AuthFrame title="Moti" hero sub="AI 기반 VDT 증후군 교정 프로그램"
+    <AuthFrame title="Moti" hero
       foot={<>Moti가 처음인가요? <Link to="/register" className="ui-link">회원가입</Link></>}>
       <form onSubmit={handleLogin} className="auth-form">
         <label className="auth-field"><span>아이디</span><input type="text" autoComplete="username" aria-describedby={loginError ? 'login-error' : undefined}
