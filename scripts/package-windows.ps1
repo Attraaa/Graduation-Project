@@ -13,6 +13,16 @@ Push-Location (Join-Path $MotiRoot 'front')
 try {
     Write-Host '[2/4] Building the app...'
     Invoke-MotiCommand $MotiNode @($MotiNpm, 'run', 'build')
+    # build.beforeBuild leaves node_modules out of Setup: main and preload may only import Electron and Node built-ins.
+    $builtins = (& $MotiNode -p "require('node:module').builtinModules.join(',')") -split ','
+    $runtimeImports = Get-ChildItem -Path 'dist-electron\*' -Include '*.js', '*.cjs', '*.mjs' -File |
+        Select-String -AllMatches -Pattern '(?:\bfrom\s*|\brequire\(\s*|\bimport\(\s*)["'']([^"''.][^"'']*)["'']' |
+        ForEach-Object { $_.Matches } | ForEach-Object { $_.Groups[1].Value } |
+        Where-Object { $_ -ne 'electron' -and -not $_.StartsWith('node:') -and $builtins -notcontains $_ } |
+        Sort-Object -Unique
+    if ($runtimeImports) {
+        throw "dist-electron imports packages at run time, but Setup carries no node_modules: $($runtimeImports -join ', ')"
+    }
     Write-Host '[3/4] Creating Windows Setup (compressing the bundled runtime takes several minutes)...'
     # A fresh stage avoids overwriting app.asar files held by an app or Windows scanner.
     # Reuse the locked, installed Electron distribution instead of zip extraction/rename.

@@ -40,7 +40,9 @@ Electron 개발 앱의 키보드 모드는 로컬 Python 프로세스를 자동 
 | --- | --- |
 | `toolchain.json`, `scripts/setup.ps1`, `scripts/toolchain.ps1` | 정확한 도구 버전, 검증된 다운로드, 프로젝트 전용 환경 설치 |
 | `scripts/moti.ps1` | 앱/API/Python 실행과 검사 명령 묶음 |
-| `scripts/package-windows.ps1` | 새 임시 폴더에서 로컬 Electron 배포본으로 설치 파일 생성 후 `front/release/`에 완성 파일만 복사. 빌드 단계·완료 경로 표시 |
+| `scripts/package-windows.ps1` | 새 임시 폴더에서 로컬 Electron 배포본으로 설치 파일 생성 후 `front/release/`에 완성 파일만 복사. 빌드 단계·완료 경로 표시. 앱 빌드 뒤 main/preload가 Electron·Node 기본 모듈 외의 패키지를 실행 중에 가져오면 중단 |
+| `front/build/installer.nsh`, `front/build/installer-art/` | Windows Setup(NSIS) 사용자 정의(2026-12-03). 한국어 문구·맑은 고딕·배율별 그림, 현재 사용자 설치(설치 대상 페이지 없음), 실행 중 Moti는 창 닫기로 저장 후 종료·남은 키보드 분석기 종료, 제거 때 이 PC 데이터 삭제 선택, 자동 업데이트용 Setup 사본 정리 |
+| `front/scripts/electron-builder-before-build.cjs` | electron-builder `beforeBuild` 훅. false를 돌려 node_modules를 설치 앱에 넣거나 재빌드하지 않음(Vite가 화면·main·preload를 묶음) |
 | `scripts/package-keyboard.ps1`, `keyboard-detect/packaging/` | Windows x64 Python 분석기·모델·네이티브 라이브러리 묶음 생성. 실행 검사를 통과한 전체 폴더를 Electron `extraResources`의 `keyboard/`에 동봉 |
 | `front/electron/main.ts` | 준비된 주 창 표시(2026-12-02부터 최대화해서 엶, 복원하면 1100×800. 두 번째 실행은 최소화된 창만 복원), Python 키보드 프로세스, 신뢰 창 IPC·종료 전 기록 flush 요청. 화면이 여는 새 창(window.open)은 카메라 설정 창만 허용하고, 카카오맵 장소 링크(`externalLinks.ts`)는 기본 브라우저로 엶 |
 | `front/electron/preload.ts` | 키보드 시작·중지, motiRecords 종료 flush 및 주 창 전용 테마 IPC 경계 |

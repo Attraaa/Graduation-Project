@@ -3,7 +3,7 @@
   "private": true,
   "version": "0.0.0",
   "main": "dist-electron/main.js",
-  "description": "Graduation project front end",
+  "description": "자세와 작업 습관을 살펴보는 데스크톱 도우미",
   "author": "SJW",
   "type": "module",
   "scripts": {
@@ -26,6 +26,7 @@
     "appId": "com.graduation.moti",
     "productName": "Moti",
     "icon": "public/icon.ico",
+    "beforeBuild": "./scripts/electron-builder-before-build.cjs",
     "directories": {
       "output": "release"
     },
@@ -51,7 +52,15 @@
       "allowToChangeInstallationDirectory": true,
       "createDesktopShortcut": true,
       "createStartMenuShortcut": true,
+      "uninstallDisplayName": "Moti",
       "license": "privacy-agreement.txt",
+      "include": "build/installer.nsh",
+      "installerLanguages": [
+        "ko_KR"
+      ],
+      "language": "1042",
+      "installerSidebar": "build/installer-art/sidebar-194.bmp",
+      "uninstallerSidebar": "build/installer-art/sidebar-194.bmp",
       "installerIcon": "public/icon.ico",
       "uninstallerIcon": "public/icon.ico"
     }
