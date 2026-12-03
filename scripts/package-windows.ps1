@@ -28,7 +28,7 @@ try {
     # Reuse the locked, installed Electron distribution instead of zip extraction/rename.
     Invoke-MotiCommand $MotiNode @('node_modules/electron-builder/cli.js', '--win', '--x64',
         "--config.directories.output=$packageStage", '--config.electronDist=node_modules/electron/dist')
-    $installerName = 'Moti Setup ' + (Get-Content package.json -Raw | ConvertFrom-Json).version + '.exe'
+    $installerName = 'Moti Setup ' + (Get-Content package.json -Raw -Encoding UTF8 | ConvertFrom-Json).version + '.exe'
     $installer = Join-Path $packageStage $installerName
     $blockmap = $installer + '.blockmap'
     if (-not (Test-Path -LiteralPath $installer) -or -not (Test-Path -LiteralPath $blockmap)) {
