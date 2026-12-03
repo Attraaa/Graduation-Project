@@ -58,6 +58,8 @@ front와 server는 각각 `package.json`과 `package-lock.json`을 유지합니�
 
 브라우저 MediaPipe는 버전 없는 CDN 대신 npm 패키지를 정확히 고정했습니다. [copy-mediapipe.mjs](../front/scripts/copy-mediapipe.mjs)가 설치·개발·빌드 준비 단계에서 JavaScript, WASM, 모델 자원을 함께 `front/public/mediapipe/pose`로 복사합니다. 생성 폴더는 Git에 넣지 않으며 원본 패키지와 잠금으로 복원합니다. 자세 분석 자원을 실행 중 외부 CDN에서 가져오지 않습니다. ONNX Runtime Web의 `ort-wasm-simd-threaded.wasm`(약 11.9 MB)은 빌드가 런타임 모듈 옆(`dist/assets`)에 한 번만 넣고, 개발 서버는 `vite.config.ts`의 `optimizeDeps.exclude`로 `node_modules`에서 그대로 읽습니다. 목 모델 E19 패키지(`model.onnx`·`config.json`, 약 1.3 MB)는 `front/public/models/fhp-e19`에 커밋되어 있고, 앱 테스트가 원본 manifest의 SHA-256과 같은지 확인합니다.
 
+앱 글꼴 Pretendard 1.3.9(가변 `PretendardVariable.woff2`, 2,057,688바이트, SHA-256 `9599f12fd42fc0bce1cd50b47a0c022e108d7aa64dd0d1bb0ed44f3282d900b4`)는 npm 공식 패키지 `pretendard@1.3.9`(SIL OFL 1.1)에서 꺼내 라이선스(`Pretendard-LICENSE.txt`)와 함께 `front/src/assets/fonts`에 커밋했습니다(2026-12-03). 글꼴 하나 때문에 약 98MB짜리 패키지를 npm 의존성으로 늘리지 않았고, 앱 CSP가 `font-src 'self' data:`라 실행 중 외부 CDN에서 받지 않습니다. 빌드는 `index.css`의 `@font-face`를 따라 `dist/assets`에 한 번 넣습니다.
+
 ### 주요 서버 잠금 버전
 
 | 패키지 | 잠금 버전 | 용도 |

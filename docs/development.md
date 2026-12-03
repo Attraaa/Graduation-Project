@@ -712,3 +712,12 @@ macOS `bash scripts/moti.sh check`에서 타입·린트, 프론트 264개(상세
 
 - 사용자가 고른 설명 글을 지웠습니다. `Dashboard.tsx`의 `SUB`(하나씩 보기 머리줄)와 나란히 보기의 `sub`, `AiReview.tsx`의 `sub`, `Login.tsx`의 `AuthFrame sub`, `UpperBodyPanel.tsx`의 `SectionHeading note`(자세·눈·측정 품질·기록; 제목만 남는 `h2`로 줄임), `CameraSettingsPanel.tsx` 머리줄의 모드·카메라 이름 줄(쓰지 않게 된 `getLearningMode` 가져오기와 `cameraSettings.css`의 `.camera-settings-header p` 규칙도 지움)입니다. 카메라 이름(`cameraLabel`)은 카메라 맥락에 그대로 남겨 두었습니다. `Page`·`AuthFrame`의 `sub` 자리는 통계·학습이력의 날짜와 다른 로그인 계열 화면이 계속 씁니다.
 - **확인한 것:** 홈(상체·키보드)·AI 총평·로그인·통계 화면에 지운 글이 없는지 확인했고, `monitoring-layout.browser.mjs` 전체와 단위 시험(바꾸기 전과 같은 271개 통과, 실패 11개는 컨테이너 환경 때문)이 통과했습니다. 이 컴퓨터의 Linux 작업 공간에서 `tsc -b --force`·ESLint 통과.
+
+## 2026-12-03 Pretendard 글꼴과 창 상태 기억
+
+사용자 요청으로 고쳤습니다. [결정](product-decisions.md#2026-12-03-후속-결정--pretendard-글꼴-창-상태-기억)
+
+- **글꼴:** `front/src/index.css`에 `@font-face`로 Pretendard 가변 글꼴(`src/assets/fonts/PretendardVariable.woff2`, 1.3.9, SIL OFL 1.1, 라이선스 `Pretendard-LICENSE.txt`)을 넣고 본문 글꼴 맨 앞에 두었습니다. 본창·오버레이·카메라 설정 창이 모두 `index.css`를 읽으므로 한 곳만 바꿨습니다. 출처와 SHA-256은 [dependencies.md](dependencies.md)에 있습니다. 키보드 카메라 위 키 이름(캔버스의 `sans-serif`)과 병원 지도 틀은 그대로입니다.
+- **창:** `electron/windowState.ts`(저장값 검사, 작업 영역 안으로 맞추기)와 `main.ts`입니다. 처음 실행은 주 화면 가운데 1100×800입니다. 닫기 요청마다 최소화되기 전의 보통 위치·크기(`getNormalBounds`)와 최대화 여부를 `%APPDATA%\Moti\main-window.json`에 쓰고, 다음 실행은 그 위치가 걸친 화면(`getDisplayMatching`)의 작업 영역 안으로 맞춰 연 뒤 최대화였으면 다시 최대화합니다. 파일이 없거나 깨졌으면 처음 실행처럼 엽니다.
+- **확인한 것:** `moti.cmd check` 통과(프론트 315개, 새 `window-state.test.mjs` 3개 포함; 서버 82개 통과·13개 건너뜀; Python 32개), `npm run test:layout` 통과(병원 지도 틀이 찍는 localStorage SecurityError 3줄은 이번 변경과 무관). 앱 빌드(`npm run build`)가 글꼴을 `dist/assets`에 한 번 넣고 본창·오버레이가 함께 읽는 공통 CSS가 그 파일을 상대 경로로 가리키는 것, 빌드된 `index.html`·`overlay.html`을 `file://`로 열었을 때 앱 CSP 아래에서 글꼴이 로드되고 CSP 위반이 없는 것을 확인했습니다. 데모 빌드로 라이트·다크·오버레이·작은 창 화면을 캡처해 글자가 잘리거나 겹치지 않는 것을 봤습니다. 같은 px에서 Pretendard 한글이 맑은 고딕보다 조금 작아 보입니다.
+- **남은 것:** 실제 Electron 창에서 처음 실행·최대화 기억·모니터를 뺐을 때의 복원, Windows 배율(125·150%)에서의 글꼴 모양은 확인하지 못했습니다.
