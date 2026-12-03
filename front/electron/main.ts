@@ -9,6 +9,7 @@ import { readKeyboardSettings, chooseKeyboardApp, updateKeyboardSettings, listOp
 import { cameraSettingsUrl, canOpenCameraSettings } from './cameraWindow'
 import { isKakaoPlaceUrl } from './externalLinks'
 import { windowAppearance } from './windowAppearance'
+import { parseWindowState, windowBounds, type WindowState } from './windowState'
 import { createPostureTimelineStore } from './postureTimelineStore'
 import { registerNotificationHandlers } from './notificationHandlers'
 import { OverlayWindow } from './overlayWindow'
@@ -41,6 +42,8 @@ const ownsInstance = app.requestSingleInstanceLock()
 if (!ownsInstance) app.quit()
 // %APPDATA%\Moti\logs — see electron/diagnostics.ts for what is (and is never) written.
 const diagnostics = createDiagnosticLog(path.join(app.getPath('userData'), 'logs'))
+// %APPDATA%\Moti\main-window.json: the main window's position, size and maximized state when it was last closed.
+const windowStatePath = path.join(app.getPath('userData'), 'main-window.json')
 
 let allowClose = false
 let closingTimer: ReturnType<typeof setTimeout> | undefined
@@ -266,9 +269,12 @@ ipcMain.handle('window:set-theme', (event, theme: unknown, dimmed: unknown) => {
 })
 
 function createWindow() {
+  let saved: WindowState | null = null
+  try { saved = parseWindowState(JSON.parse(readFileSync(windowStatePath, 'utf8'))) } catch { /* First run or an unreadable file. */ }
+  // The first run is a 1100×800 window; later runs reopen as the window was closed, moved onto a screen that still exists.
+  const bounds = windowBounds(saved?.bounds ?? null, (saved ? screen.getDisplayMatching(saved.bounds) : screen.getPrimaryDisplay()).workArea)
   win = new BrowserWindow({
-    width: 1100,
-    height: 800,
+    ...bounds,
     minWidth: 800,
     minHeight: 600,
     autoHideMenuBar: true,
@@ -332,7 +338,16 @@ function createWindow() {
   })
   win.webContents.on('render-process-gone', () => { cancelApiRequests(); overlay?.invalidate(); stopKeyboardService(); clearNotifications() })
   win.on('closed', cancelApiRequests)
+  // Kept as the window was before any minimize (opening the overlay minimizes it), and saved on every close request.
+  let state: WindowState = { bounds, maximized: false }
+  const remember = () => { if (win && !win.isMinimized()) state = { bounds: win.getNormalBounds(), maximized: win.isMaximized() } }
+  win.on('maximize', remember)
+  win.on('unmaximize', remember)
+  win.on('restore', remember)
+  win.on('resize', remember)
+  win.on('move', remember)
   win.on('close', event => {
+    try { writeFileSync(windowStatePath, JSON.stringify(state)) } catch { /* A read-only profile reopens as it was last saved. */ }
     if (allowClose) return
     overlay?.back()
     event.preventDefault()
@@ -346,10 +361,9 @@ function createWindow() {
     win?.webContents.send('main-process-message', (new Date).toLocaleString())
   })
 
-  // Show as soon as the main window is ready, maximized to fill the screen (2026-12-02). Restoring it returns to the
-  // size above.
+  // Show as soon as the main window is ready, maximized again if it was maximized when it was last closed (2026-12-03).
   win.once('ready-to-show', () => {
-    win?.maximize()
+    if (saved?.maximized) win?.maximize()
     win?.show()
   })
 
