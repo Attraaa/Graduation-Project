@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { CalendarDays, ChevronDown, LoaderCircle, Sparkles } from 'lucide-react';
 import { useSearchParams } from 'react-router-dom';
 import { MAX_REVIEW_DAYS } from '../../../database/localReview';
@@ -8,7 +8,7 @@ import { requestAiReview } from '../features/ai-review/api';
 import { inputRows } from '../features/ai-review/input';
 import type { AiReview as Review } from '../features/ai-review/input';
 import ReviewCards, { BotMessage } from '../features/ai-review/ReviewCards';
-import type { ReviewResult } from '../features/ai-review/reviewResult';
+import { buildReviewResult, type ResultSources } from '../features/ai-review/reviewResult';
 import { SourceError } from '../features/dashboard/SourceState';
 import { longDate, monthDayText } from '../features/dashboard/format';
 import { pastDateOrNull, shiftDate } from '../features/dashboard/summary';
@@ -17,9 +17,10 @@ import CalendarPopover from '../features/history/CalendarPopover';
 import { todayDateKey } from '../features/records/views';
 import { useReviewInput } from '../features/ai-review/useReviewInput';
 import NearbyHospitals from '../features/hospitals/NearbyHospitals';
+import { readBaseCva, subscribeBaseCva } from '../features/settings/preferences';
 
 const DOTS = { upper: 'bg-mode-upper', eye: 'bg-mode-eye', keyboard: 'bg-mode-keyboard' };
-type Result = { key: string } & ({ status: 'loading' } | { status: 'done'; review: Review; table: ReviewResult } | { status: 'error'; message: string });
+type Result = { key: string } & ({ status: 'loading' } | { status: 'done'; review: Review; sources: ResultSources } | { status: 'error'; message: string });
 
 /**
  * AI 총평 (Slack layout, 2026-12-01): the review arrives as the app's message, the records to send sit where Slack
@@ -36,7 +37,7 @@ export default function AiReview() {
   const [rangeError, setRangeError] = useState(false);
   const [picking, setPicking] = useState(false);
   const choosingEnd = rangeStart === from && from === to;
-  const { owner, input, days, result: table, loading, failed, retry } = useReviewInput(from, to);
+  const { owner, input, days, sources, loading, failed, retry } = useReviewInput(from, to);
   const [result, setResult] = useState<Result | null>(null);
   const pending = useRef<AbortController | null>(null);
   const pickerButton = useRef<HTMLButtonElement>(null);
@@ -45,6 +46,9 @@ export default function AiReview() {
   const key = `${owner}:${from}:${to}`;
   useEffect(() => () => { pending.current?.abort(); pending.current = null; }, [key]);
   const shown = result?.key === key ? result : null;
+  // The received table keeps the records that were sent; 기준 CVA from 환경설정 redraws its angles at once.
+  const baseCva = useSyncExternalStore(subscribeBaseCva, () => readBaseCva(), () => readBaseCva());
+  const table = useMemo(() => shown?.status === 'done' ? buildReviewResult({ ...shown.sources, baseCva }) : null, [shown, baseCva]);
   const generating = shown?.status === 'loading';
   const selectedDates = from === to ? longDate(from) : `${monthDayText(from)} ~ ${monthDayText(to)}`;
 
@@ -64,15 +68,15 @@ export default function AiReview() {
   };
 
   const generate = async () => {
-    if (!input || !table || pending.current) return;
+    if (!input || !sources || pending.current) return;
     // The table shown with the review is made from the same records that were sent.
-    const sent = table;
+    const sent = sources;
     const controller = new AbortController();
     pending.current = controller;
     setResult({ key, status: 'loading' });
     try {
       const review = await requestAiReview(input, controller.signal);
-      if (!controller.signal.aborted) setResult({ key, status: 'done', review, table: sent });
+      if (!controller.signal.aborted) setResult({ key, status: 'done', review, sources: sent });
     } catch (error) {
       if (!controller.signal.aborted) setResult({ key, status: 'error', message: error instanceof Error ? error.message : 'AI 총평을 만들지 못했어요.' });
     } finally { if (pending.current === controller) pending.current = null; }
@@ -124,8 +128,8 @@ export default function AiReview() {
       pane={{ state: pane, resize: paneDrag, label: '주변 병원 찾기 패널', title: '주변 병원 찾기', children: <NearbyHospitals /> }}>
       <div className="flex min-h-full flex-col justify-end">
         <div className="ui-divider"><span>{selectedDates}</span></div>
-        {shown?.status === 'done' ? <ReviewCards review={shown.review} result={shown.table}
-          title={from === to ? monthDayText(from) : rangeText(from, to)} you={from !== to ? '이 기간' : from === today ? '오늘' : '이날'} />
+        {shown?.status === 'done' && table ? <ReviewCards review={shown.review} result={table}
+          title={from === to ? monthDayText(from) : rangeText(from, to)} />
           : shown?.status === 'loading' ? <BotMessage label="총평 작성 중"><p role="status" className="flex items-center gap-2 text-sm text-muted">
             <LoaderCircle size={16} aria-hidden="true" className="motion-safe:animate-spin" />총평 작성 중</p></BotMessage>
           : shown?.status === 'error' ? <BotMessage label="총평 오류"><div role="alert" className="flex flex-wrap items-center gap-3 text-sm text-heading">

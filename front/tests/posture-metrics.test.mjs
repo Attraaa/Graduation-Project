@@ -21,11 +21,11 @@ test('two dials and a half gauge show only the current neck score with estimated
   const eye = { ...emptyEyeSnapshot(), recentBlinksPerMinute: 0, blinksPerMinute: 12.3 };
   const shown = text(render(snapshot, eye));
   // Each dial reads its value (inside the ring) before its name; the blink gauge reads its 0–30 scale first.
-  // Neck score 0 = load 150 % → CVA 50 − 40.11 = 9.89°.
-  for (const value of ['0점목 점수추정 CVA 10°', '85점좌우 균형', '0.0회/분깜빡임 빈도']) assert.ok(shown.includes(value), value);
+  // Neck score 0 = load 150 % → CVA 52 − 40.11 = 11.89° at the default 기준 CVA.
+  for (const value of ['0점목 점수추정 CVA 12°', '85점좌우 균형', '0.0회/분깜빡임 빈도']) assert.ok(shown.includes(value), value);
   assert.doesNotMatch(shown, /세션 평균|안구 점수|종합 점수|거북목|정상|진단/);
-  // Neck score 60 = load 60 % → 50 − 17.25 = 32.75°.
-  assert.ok(text(render({ ...snapshot, neck: { ...snapshot.neck, currentScore: 60 } }, eye)).includes('60점목 점수추정 CVA 33°'));
+  // Neck score 60 = load 60 % → 52 − 17.25 = 34.75°.
+  assert.ok(text(render({ ...snapshot, neck: { ...snapshot.neck, currentScore: 60 } }, eye)).includes('60점목 점수추정 CVA 35°'));
   assert.equal((render(snapshot, eye, false).match(/>—</g) ?? []).length, 4);
 });
 

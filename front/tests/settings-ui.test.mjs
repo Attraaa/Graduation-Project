@@ -13,7 +13,7 @@ new Function('module', 'exports', 'require', bundle.outputFiles[0].text)(compile
 const { SettingsWindow, DialogProvider, Modal, Segmented, Switch, MemoryRouter } = compiled.exports;
 const html = (component, props) => renderToStaticMarkup(createElement(component, props));
 // 환경설정 is a window over the page since 2026-12-01 with one group at a time; this renders every group in order.
-const SECTIONS = ['account', 'security', 'theme', 'alerts', 'data', 'keyboard'];
+const SECTIONS = ['account', 'security', 'theme', 'alerts', 'posture', 'data', 'keyboard'];
 const page = stored => {
   globalThis.window = {};
   globalThis.localStorage = { getItem: key => stored[key] ?? null, setItem() {} };
@@ -40,14 +40,18 @@ test('switch exposes its name and state', () => {
   assert.match(html(Switch, { label: '자세 경고 알림', checked: false, onChange() {} }), /aria-checked="false"/);
 });
 
-test('the settings window lists the six groups and shows each with fixed coaching and without obsolete controls', () => {
+test('the settings window lists the seven groups and shows each with fixed coaching and without obsolete controls', () => {
   const out = page({});
-  const titles = ['계정', '비밀번호 · 이메일', '화면 테마', '알림', '데이터 관리', '키보드 · 승인 앱'];
+  const titles = ['계정', '비밀번호 · 이메일', '화면 테마', '알림', '상체 측정', '데이터 관리', '키보드 · 승인 앱'];
   assert.match(out, /aria-label="설정 목록"/);
   assert.deepEqual([...out.split('</nav>')[0].matchAll(/<button type="button"[^>]*>(?:<svg[^]*?<\/svg>)?([^<]+)<\/button>/g)].map(match => match[1]), titles);
   assert.deepEqual([...out.matchAll(/<section aria-label="([^"]+)" class="settings-content"/g)].map(match => match[1]), titles);
   assert.match(out, /<section aria-label="키보드 · 승인 앱 관찰"/);
-  assert.doesNotMatch(out, /상체 측정 기준|좌우 균형 민감도|기준 CVA|깜빡임 민감도|반복 알림 간격|알림 테스트|다른 앱 사용 중|Windows 알림/);
+  assert.doesNotMatch(out, /상체 측정 기준|좌우 균형 민감도|깜빡임 민감도|반복 알림 간격|알림 테스트|다른 앱 사용 중|Windows 알림/);
+  // 기준 CVA came back on 2026-12-05 as the only 상체 측정 setting: 40–60°, 52° unless chosen.
+  assert.match(out, /<label for="settings-base-cva"[^>]*>기준 CVA<\/label><output[^>]*>52°<\/output>/);
+  assert.match(out, /type="range" min="40" max="60" step="1"[^>]*value="52"/);
+  assert.match(page({ 'postureAI.baseCva': '55' }), /<output[^>]*>55°<\/output>/);
   // Passwords are never typed on the page itself; each change opens a window that checks who is asking.
   assert.doesNotMatch(out, /type="password"/);
   assert.match(out, />이메일 변경<\/button>[^]*?>비밀번호 재설정</);
@@ -78,7 +82,7 @@ test('settings page reflects stored account, theme and alerts with old sensitivi
     'postureAI.theme': 'dark', 'postureAI.notifications': 'off', 'postureAI.alertFrequency': '30',
     'postureAI.alertStrength': 'strong', 'postureAI.scoreThreshold': '85', 'postureAI.alertSeconds': '10',
     'postureAI.keyboardThreshold': '90', 'postureAI.keyboardAlertSeconds': '30',
-    'moti.settings.balanceSensitivity': '80', 'moti.settings.eyeSensitivity': 'high', 'moti.settings.baseCva': '52',
+    'moti.settings.balanceSensitivity': '80', 'moti.settings.eyeSensitivity': 'high', 'moti.settings.baseCva': '47',
   });
   assert.match(out, />아이디 moti_user</);
   assert.match(out, />정<\/span>/);
@@ -90,5 +94,7 @@ test('settings page reflects stored account, theme and alerts with old sensitivi
     assert.match(out, new RegExp(`aria-label="${name} 알림 점수"[^]*?>${score}(<!-- -->)?점<`));
     assert.match(out, new RegExp(`aria-label="${name} 알림 시간"[^]*?>${seconds}(<!-- -->)?초<`));
   }
-  assert.doesNotMatch(out, /52°|80%|30분|깜빡임 민감도/);
+  assert.doesNotMatch(out, /47°|80%|30분|깜빡임 민감도/);
+  // The old 기준 CVA key is ignored, so the slider starts at the new 52°.
+  assert.match(out, /<label for="settings-base-cva"[^>]*>기준 CVA<\/label><output[^>]*>52°<\/output>/);
 });

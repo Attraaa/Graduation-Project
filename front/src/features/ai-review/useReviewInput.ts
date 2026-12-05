@@ -11,7 +11,7 @@ import { localReviewRevision, subscribeLocalReview } from '../records/reviewRefr
 import { useRecordQuery } from '../records/useRecordQuery';
 import { loadDailyEye } from './dailyEye';
 import { buildDailyReviewInput, keyboardCounts } from './input';
-import { buildReviewResult, USUAL_DAYS } from './reviewResult';
+import { USUAL_DAYS, type ResultSources } from './reviewResult';
 
 function mergeKeyboardSessions(server: KeyboardStored[], local: KeyboardStored[]) {
   const sessions = new Map(server.map(session => [session.record.id, session]));
@@ -73,13 +73,14 @@ export function useReviewInput(from: string, to = from) {
   }, [owner, from, to]);
   const review = useRecordQuery(`review:${owner}:${from}:${to}:${saved}`, load);
   const days = useMemo(() => review.data?.days ?? [], [review.data]);
-  const result = useMemo(() => review.data?.days.length
-    ? buildReviewResult({ from, ...review.data, alert: readNotificationPreferences().scoreThreshold }) : null, [from, review.data]);
+  // Records for the result table. The page adds 기준 CVA when it draws them, so a change in 환경설정 shows at once.
+  const sources = useMemo<ResultSources | null>(() => review.data?.days.length
+    ? { from, ...review.data, alert: readNotificationPreferences().scoreThreshold } : null, [from, review.data]);
   // Each day's mean and exact late change already include its whole timeline. The range does not need every five-minute bucket.
   const input: ReviewRequest | null = !days.length ? null : from === to ? days[0] : { from, to,
     days: days.map(day => ({ ...day, posture: day.posture && { ...day.posture,
       scores: day.posture.scores.map(score => ({ ...score, periods: [] })),
     } })),
   };
-  return { owner, input, days, result, loading: review.loading, failed: !!review.error, retry: review.retry };
+  return { owner, input, days, sources, loading: review.loading, failed: !!review.error, retry: review.retry };
 }

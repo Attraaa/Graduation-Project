@@ -13,8 +13,9 @@ import cvaMap from '../e19/cva_map.json' with { type: 'json' };
 export const NECK_DEVIATION_SCALE = 200;
 // 연구 도구와 같은 One Euro 설정(min_cutoff·beta는 패키지 config.json temporal.one_euro, dCutoff는 도구의 기본값).
 export const NECK_ONE_EURO = Object.freeze({ minCutoff: 0.5, beta: 0.01, dCutoff: 1.0 });
-// 화면 CVA = 기준 CVA − 목 부하를 환산한 CVA 감소량. 기준 CVA는 설정에서 고르는 표시값입니다.
-export const BASE_CVA = Object.freeze({ min: 40, max: 60, default: 50 });
+// 화면 CVA = 기준 CVA − 목 부하를 환산한 CVA 감소량. 기준 CVA는 설정에서 고르는 표시값입니다(settings/preferences.ts).
+// 기본 52°는 20대가 의자에 앉았을 때의 평균(Zárate-Tejero 2024, 18–25세 52.55°, 26–35세 52.38°)입니다(2026-12-05, 전에는 50°).
+export const BASE_CVA = Object.freeze({ min: 40, max: 60, default: 52 });
 // 고개 좌우 한도: 연구 패키지는 35°(거의 옆을 봐야 멈춤)지만, 살짝 옆을 봐도 멈추도록 앱은 25°로 낮춥니다
 // (사용자 결정 2026-11-23). 모델 출력 뒤에 머리 행렬로 거르는 검사라 재학습은 필요 없습니다.
 export const NECK_MAX_YAW_DEG = 25;

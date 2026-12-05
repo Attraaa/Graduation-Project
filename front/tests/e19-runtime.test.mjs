@@ -188,11 +188,12 @@ test('neck policy: score = 100 − load score, deviation from 70 points at the d
   assert.equal(neckScore(15), 85);
   close(neckDeviation(70), HABIT_POLICY.enterDelta); close(neckDeviation(80), HABIT_POLICY.exitDelta);
   // Handoff section 5 check values (base 50°), given to one decimal.
-  for (const [loadPct, cva] of [[0, 50], [30, 39.6], [60, 32.8], [100, 21.7], [150, 9.9]]) assert.equal(estimatedCva(BASE_CVA.default, loadPct).toFixed(1), cva.toFixed(1));
+  // The handoff table is written for a 50° base; the app's default base is 52° since 2026-12-05.
+  for (const [loadPct, cva] of [[0, 50], [30, 39.6], [60, 32.8], [100, 21.7], [150, 9.9]]) assert.equal(estimatedCva(50, loadPct).toFixed(1), cva.toFixed(1));
   close(estimatedCva(55, 30), 44.59);
   // L′ = (100 − neck score) × 1.5, never below 0.
   assert.deepEqual([100, 80, 0, 101].map(neckLoadPct), [0, 30, 150, 0]);
-  assert.deepEqual([BASE_CVA.min, BASE_CVA.default, BASE_CVA.max], [40, 50, 60]);
+  assert.deepEqual([BASE_CVA.min, BASE_CVA.default, BASE_CVA.max], [40, 52, 60]);
   assert.match(turtleScorePolicy.version, /^upper-body-neck-e19-v1-[0-9a-z]+$/);
   assert.ok(turtleScorePolicy.version.length <= 120);
   assert.equal(turtleScorePolicy.mode, 'turtle');

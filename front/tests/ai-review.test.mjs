@@ -112,9 +112,9 @@ const E19 = 'upper-body-neck-e19-v1-test', BALANCE = 'upper-body-balance-v1-test
 const MIN = 60_000;
 const posture = (sessions, measuredMinutes, scores) => ({ sessions, measuredMinutes, scores: scores.map(([metric, policyVersion, mean, validMinutes]) =>
   ({ metric, policyVersion, mean, validMinutes, beforeLastTen: null, lastTen: null, periods: [] })) });
-const stat = (date, mode, scorePolicyVersion, { run = 0, valid = 0, score = 0, longest = 0 } = {}) => ({ date, hour: '10', mode, scorePolicyVersion,
+const stat = (date, mode, scorePolicyVersion, { run = 0, valid = 0, score = 0 } = {}) => ({ date, hour: '10', mode, scorePolicyVersion,
   habitPolicyVersion: 'habit', runMs: run, validMs: valid, scoreTimeSum: score * valid, deviationMs: 0, deviationEpisodeCount: 0,
-  longestContinuousMs: longest, sessionCount: 1, recordIds: [] });
+  longestContinuousMs: 0, sessionCount: 1, recordIds: [] });
 const eyeStat = (date, policyVersion, validMs, blinks) => ({ date, hour: '10', policyVersion, runMs: validMs, validMs, blinks, breaks: 0,
   nearReminders: 0, openReminders: 0, sessionCount: 1 });
 const bin = (minute, score, valid) => ({ minute, weighted: score * valid, valid });
@@ -130,41 +130,53 @@ test('several chosen days average by observed time, keep one score policy and co
       posture: posture(1, 20, [['neck', E19, 90, 50]]) },
   ];
   const statistics = [
-    stat('2026-11-28', 'turtle', E19, { valid: 10 * MIN, score: 94, longest: 30 * MIN }),
-    stat('2026-11-28', 'turtle', 'upper-body-neck-v3', { valid: 10 * MIN, score: 10, longest: 50 * MIN }),
+    stat('2026-11-28', 'turtle', E19, { valid: 10 * MIN, score: 94 }),
+    stat('2026-11-28', 'turtle', 'upper-body-neck-v3', { valid: 10 * MIN, score: 10 }),
     stat('2026-11-28', 'balance', BALANCE, { valid: 10 * MIN, score: 85 }),
-    stat('2026-11-29', 'balance', BALANCE, { valid: 10 * MIN, score: 85, longest: 20 * MIN }),
-    stat('2026-12-01', 'turtle', E19, { run: 60 * MIN, valid: 50 * MIN, longest: 40 * MIN }),
-    stat('2026-12-02', 'balance', BALANCE, { run: 30 * MIN, valid: 15 * MIN, longest: 75 * MIN }),
+    stat('2026-11-29', 'balance', BALANCE, { valid: 10 * MIN, score: 85 }),
+    stat('2026-12-01', 'turtle', E19, { run: 60 * MIN, valid: 50 * MIN }),
+    stat('2026-12-02', 'balance', BALANCE, { run: 30 * MIN, valid: 15 * MIN }),
   ];
   const eye = [eyeStat('2026-11-27', 'eye-v1', 10 * MIN, 200), eyeStat('2026-11-28', 'eye-v2', 10 * MIN, 50), eyeStat('2026-12-02', 'eye-v2', MIN, 10)];
   const result = buildReviewResult({ from: '2026-12-01', days, sessions: [], posture: statistics, eye, keyboard: noKeys, alert: 70 });
   assert.deepEqual(result.measured, { minutes: 110, sessions: 4, validRate: (50 * MIN + 15 * MIN) * 100 / (90 * MIN) });
   const byKey = Object.fromEntries(result.rows.map(row => [row.key, row]));
-  assert.deepEqual(result.rows.map(row => row.key), ['neck', 'balance', 'blink', 'longest']);
+  assert.deepEqual(result.rows.map(row => row.key), ['neck', 'balance', 'blink']);
   // The first day used an older neck policy, so only the E19 days count: (80 × 25 + 90 × 50) / 75.
   const neck = (80 * 25 + 90 * 50) / 75;
   assert.equal(byKey.neck.value, Math.round(neckCva(neck)));
   assert.equal(byKey.neck.valueText, `${Math.round(neckCva(neck))}°`);
-  assert.deepEqual(byKey.neck.chip, { text: '주의', good: false });
+  // 86.7 points is about 45° at the default 기준 CVA of 52°: just under 주의.
+  assert.equal(Math.round(neckCva(neck)), 45);
+  assert.deepEqual(byKey.neck.chip, { text: '개선 필요', good: false });
   assert.equal(byKey.neck.sub, '목 점수 86.7점');
   assert.equal(byKey.neck.estimate, true);
-  assert.deepEqual(byKey.neck.marks, [{ at: 49, label: '성인 평균 49°' }]);
-  assert.deepEqual(byKey.neck.usual, { at: neckCva(94), text: `평소 ${Math.round(neckCva(94))}°` });
+  assert.deepEqual(byKey.neck.marks, [{ at: 52.5, label: '20대 평균 52.5°' }]);
+  // Each band names its numbers as shown: whole degrees, so 주의 ends at 48°.
+  assert.deepEqual(byKey.neck.bands.map(band => `${band.label} ${band.range}`), ['개선 필요 46° 미만', '주의 46~48°', '좋음 49° 이상']);
+  assert.deepEqual([byKey.neck.min, byKey.neck.max], [34, 58]);
+  assert.equal(byKey.neck.desc, '옆에서 본 목 각도, 클수록 좋아요');
+  assert.deepEqual(byKey.neck.usual, { at: neckCva(94), text: `이전 7일 ${Math.round(neckCva(94))}°` });
   assert.equal(byKey.balance.valueText, '73.3');
   assert.deepEqual(byKey.balance.chip, { text: '좋음', good: true });
-  assert.deepEqual(byKey.balance.usual, { at: 85, text: '평소 85.0점' });
-  // Blink: the day without a rate is left out; 평소 uses only the latest eye policy.
-  assert.equal(byKey.blink.valueText, '8.0');
-  assert.deepEqual(byKey.blink.chip, { text: '보통', good: false });
-  assert.equal(byKey.blink.sub, '평소 5.0회');
-  // Longest: the longest stretch in the chosen days; 평소 is the mean of each earlier day's longest (50 and 20 minutes).
-  assert.equal(byKey.longest.valueText, '75');
-  assert.deepEqual(byKey.longest.chip, { text: '1시간 넘음', good: false });
-  assert.deepEqual(byKey.longest.usual, { at: 35, text: '평소 35분' });
+  assert.deepEqual(byKey.balance.usual, { at: 85, text: '이전 7일 85.0점' });
+  assert.deepEqual(byKey.balance.bands.map(band => band.range), ['70점 미만', '70점 이상']);
+  // Blink: the day without a rate is left out; 평소 uses only the latest eye policy. Whole numbers, so 8 is 주의.
+  assert.equal(byKey.blink.valueText, '8');
+  assert.deepEqual(byKey.blink.chip, { text: '주의', good: false });
+  assert.equal(byKey.blink.sub, '이전 7일 5회');
+  assert.deepEqual(byKey.blink.marks, [{ at: 15, label: '평균 15회' }]);
+  assert.deepEqual(byKey.blink.bands.map(band => `${band.label} ${band.range}`), ['개선 필요 8회 미만', '주의 8~11회', '좋음 12회 이상']);
+
+  // 기준 CVA from 환경설정 moves every estimated angle by the same degrees.
+  const higher = buildReviewResult({ from: '2026-12-01', days, sessions: [], posture: statistics, eye, keyboard: noKeys, alert: 70, baseCva: 55 });
+  assert.equal(higher.rows[0].value, Math.round(neckCva(neck, 55)));
+  assert.equal((neckCva(neck, 55) - neckCva(neck)).toFixed(6), '3.000000');
+  assert.deepEqual(higher.rows[0].chip, { text: '주의', good: false });
 
   const stricter = buildReviewResult({ from: '2026-12-01', days, sessions: [], posture: statistics, eye, keyboard: noKeys, alert: 75 });
   assert.deepEqual(stricter.rows.find(row => row.key === 'balance').chip, { text: '주의', good: false });
+  assert.deepEqual(stricter.rows.find(row => row.key === 'balance').bands.map(band => band.range), ['75점 미만', '75점 이상']);
   const offline = buildReviewResult({ from: '2026-12-01', days, sessions: [], posture: null, eye: null, keyboard: noKeys, alert: 70 });
   assert.deepEqual(offline.rows.map(row => [row.key, row.usual, row.sub]), [['neck', null, '목 점수 86.7점'], ['balance', null, null], ['blink', null, null]]);
   assert.equal(offline.measured.validRate, null);
@@ -202,10 +214,11 @@ test('the neck curve joins a session across midnight and needs a minute of obser
 });
 
 test('daily results show the result table, overview and feedback without generation annotations', () => {
-  const day = { date, keyboard: null, eye: { blinkRate: 5, validMinutes: 30 }, posture: posture(3, 30, [['neck', E19, 81, 28], ['balance', BALANCE, 75, 28]]) };
-  const result = buildReviewResult({ from: date, days: [day], sessions: [], posture: [stat(date, 'turtle', E19, { run: 30 * MIN, valid: 27 * MIN, longest: 25 * MIN })],
+  const day = { date, keyboard: null, eye: { blinkRate: 5, validMinutes: 30 }, posture: posture(3, 30, [['neck', E19, 88, 28], ['balance', BALANCE, 75, 28]]) };
+  const statistics = [stat(yesterday, 'turtle', E19, { valid: 10 * MIN, score: 94 }), stat(date, 'turtle', E19, { run: 30 * MIN, valid: 27 * MIN })];
+  const result = buildReviewResult({ from: date, days: [day], sessions: [], posture: statistics,
     eye: null, keyboard: { counts: [count(date, 'KeyA', 'preferred', 12)], credit: 70, policyVersion: '' }, alert: 70 });
-  const out = renderToStaticMarkup(createElement(ReviewCards, { review, result, title: '11월 28일', you: '이날' }));
+  const out = renderToStaticMarkup(createElement(ReviewCards, { review, result, title: '11월 28일' }));
   for (const title of ['총평', '결과표', '잘한 점', '아쉬운 점', '다음 목표', '키보드']) assert.match(out, new RegExp(`<section aria-label="${title}"`));
   assert.match(out, /11월 28일 결과예요/);
   assert.match(out, /측정 30분 · 3회 · 제대로 측정한 시간 90%/);
@@ -214,14 +227,19 @@ test('daily results show the result table, overview and feedback without generat
   assert.match(out, /11월 28일 총평/);
   // The table replaces the server's area paragraphs.
   assert.doesNotMatch(out, /목 점수는 평균 81점이었어요/);
-  assert.match(out, /목 각도<span class="review-est">추정 CVA<\/span>/);
-  // 81 points is about 40°, the lower edge of 주의: the band follows the whole number on screen.
-  assert.equal(Math.round(neckCva(81)), 40);
-  assert.match(out, /aria-label="목 각도 40°, 주의"/);
-  assert.match(out, /<em>이날<\/em>/);
-  assert.match(out, /성인 평균 49°/);
-  assert.match(out, /aria-label="깜빡임 5.0회\/분, 적음"/);
-  assert.match(out, /aria-label="가장 긴 연속 측정 25분, 1시간 안"/);
+  assert.match(out, /목 각도<span class="review-est">추정 CVA<\/span><span class="review-pos-desc">옆에서 본 목 각도, 클수록 좋아요<\/span>/);
+  // 88 points is about 46°, the lower edge of 주의: the band follows the whole number on screen.
+  assert.equal(Math.round(neckCva(88)), 46);
+  assert.match(out, new RegExp(`aria-label="목 각도 46°, 주의, 이전 7일 ${Math.round(neckCva(94))}°"`));
+  // The pin carries the value itself and each band its numbers, instead of 오늘 · 이날 · 이 기간.
+  assert.match(out, /<em>46°<\/em>/);
+  assert.match(out, /주의<small>46~48°<\/small>/);
+  assert.match(out, /좋음<small>49° 이상<\/small>/);
+  assert.doesNotMatch(out, /이 기간|이날<|가장 긴 연속 측정|평소|성인 평균/);
+  assert.match(out, /20대 평균 52.5°/);
+  assert.match(out, /aria-label="깜빡임 5회\/분, 개선 필요"/);
+  assert.match(out, /<em>5회\/분<\/em>/);
+  assert.match(out, /1분에 깜빡인 횟수/);
   assert.match(out, /키별 히트맵/);
   assert.match(out, /<li[^>]*>측정 후반에 턱이 앞으로 나오는지 확인하기<\/li>/);
   assert.match(out, /좌우 균형은 관찰 시간이 짧았어요/);

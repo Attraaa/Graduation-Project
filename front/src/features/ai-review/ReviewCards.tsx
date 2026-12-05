@@ -40,10 +40,13 @@ function ListBlock({ title, icon, items }: { title: string; icon: ReactNode; ite
   );
 }
 
-/** The 학습이력 key heatmap over every judged press of the chosen days; the most typed key starts selected. */
+/**
+ * The 학습이력 key heatmap over every press of the chosen days. The most typed key with judged presses starts selected,
+ * so the first detail is not a key such as Backspace that has no finger to compare.
+ */
 function KeyboardCard({ keyboard }: { keyboard: KeyboardResult }) {
   const [selectedKey, setSelectedKey] = useState(() => exploreKeys(keyboard.counts, keyboard.credit)
-    .sort((a, b) => b.total - a.total || a.code.localeCompare(b.code))[0]?.code ?? 'KeyF');
+    .sort((a, b) => Number(b.valid > 0) - Number(a.valid > 0) || b.total - a.total || a.code.localeCompare(b.code))[0]?.code ?? 'KeyF');
   return (
     <section aria-label="키보드" className="review-card space-y-3">
       <h3 className="review-h3"><Keyboard aria-hidden="true" size={16} className="text-mode-keyboard" />키보드</h3>
@@ -68,10 +71,9 @@ const sentAt = (iso: string) => {
 /**
  * One review as the app's message, laid out as 시안 6 결과표 (2026-12-05): the chosen days' measurement, the server's
  * headline and overall paragraph (it ends with the model's advice), the result table and neck curve made from the
- * records, then strengths, weaknesses, goals and the key heatmap. `you` names the chosen days on the marks: 오늘, 이날
- * or 이 기간.
+ * records, then strengths, weaknesses, goals and the key heatmap.
  */
-export default function ReviewCards({ review, result, title, you }: { review: AiReview; result: ReviewResult; title: string; you: string }) {
+export default function ReviewCards({ review, result, title }: { review: AiReview; result: ReviewResult; title: string }) {
   const [overall] = review.sections;
   const { measured } = result;
   const estimate = result.rows.some(row => row.estimate);
@@ -87,8 +89,8 @@ export default function ReviewCards({ review, result, title, you }: { review: Ai
           {review.headline && <p className="text-[14.5px] font-extrabold leading-snug text-heading">{review.headline}</p>}
           {overall && <p className="text-[13.5px] leading-relaxed text-heading"><b>{overall.title}</b> · {overall.text}</p>}
         </section>
-        {result.rows.length > 0 && <ResultRows rows={result.rows} you={you} />}
-        {result.curve && <NeckCurveChart curve={result.curve} you={you} />}
+        {result.rows.length > 0 && <ResultRows rows={result.rows} />}
+        {result.curve && <NeckCurveChart curve={result.curve} />}
         <div className="grid gap-2.5 @2xl:grid-cols-3">
           <ListBlock title="잘한 점" icon={<ThumbsUp size={14} />} items={review.strengths} />
           <ListBlock title="아쉬운 점" icon={<CircleAlert size={14} />} items={review.weaknesses} />

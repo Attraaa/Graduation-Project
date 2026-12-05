@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useId, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { Navigate } from 'react-router-dom';
-import { Bell, Check, Database, KeyRound, Keyboard, Palette, Trash2, User, X } from 'lucide-react';
+import { Bell, Check, Database, KeyRound, Keyboard, Palette, PersonStanding, Trash2, User, X } from 'lucide-react';
 import ModalFrame from '../../components/dialog/ModalFrame';
 import { useDialog } from '../../components/dialog/useDialog';
 import { clearStatistics, getCurrentUser, updateCurrentUser } from '../../utils/authStore';
@@ -12,7 +12,9 @@ import { NOTIFICATION_SETTING_KEYS, NOTIFICATION_SETTINGS_CHANGED, readNotificat
 import { ALERT_SCORE, ALERT_SECONDS } from '../notifications/activityPolicy';
 import { notificationDeliveryMessage, subscribeNotificationDelivery } from '../notifications/delivery';
 import AccountSecurity from './AccountSecurity';
-import { BUTTON, BUTTON_DANGER, Field, INPUT, Segmented, SettingRow, SettingsGroup, Stepper, Switch } from './parts';
+import { BASE_CVA } from '../posture/modes/turtle';
+import { BUTTON, BUTTON_DANGER, Field, INPUT, Segmented, SettingRow, SettingsGroup, Slider, Stepper, Switch } from './parts';
+import { BASE_CVA_CHANGED, readBaseCva } from './preferences';
 import { SettingsWindowContext, useOpenSettings, type SettingsSection } from './settingsWindowContext';
 import './settingsWindow.css';
 
@@ -28,6 +30,7 @@ const SECTIONS: { id: SettingsSection; name: string; icon: ReactNode }[] = [
   { id: 'security', name: '비밀번호 · 이메일', icon: <KeyRound size={16} /> },
   { id: 'theme', name: '화면 테마', icon: <Palette size={16} /> },
   { id: 'alerts', name: '알림', icon: <Bell size={16} /> },
+  { id: 'posture', name: '상체 측정', icon: <PersonStanding size={16} /> },
   { id: 'data', name: '데이터 관리', icon: <Database size={16} /> },
   { id: 'keyboard', name: '키보드 · 승인 앱', icon: <Keyboard size={16} /> },
 ];
@@ -97,6 +100,7 @@ export function SettingsWindow({ section, onSection, onClose }: { section: Setti
   const [postureSeconds, setPostureSeconds] = useState(() => readNotificationPreferences().postureSeconds);
   const [keyboardThreshold, setKeyboardThreshold] = useState(() => readNotificationPreferences().keyboardThreshold);
   const [keyboardSeconds, setKeyboardSeconds] = useState(() => readNotificationPreferences().keyboardSeconds);
+  const [baseCva, setBaseCva] = useState(() => readBaseCva());
 
   const keep = (key: string, value: string, commit: () => void) => {
     if (!writePreference(`postureAI.${key}`, value)) {
@@ -188,6 +192,11 @@ export function SettingsWindow({ section, onSection, onClose }: { section: Setti
         {window.motiNotifications && deliveryStatus && <p role="status" className="text-xs text-muted">{deliveryStatus}</p>}
       </SettingsGroup>
     </>,
+    posture: <SettingsGroup>
+      <Slider id="settings-base-cva" label="기준 CVA" valueText={`${baseCva}°`} min={BASE_CVA.min} max={BASE_CVA.max}
+        minLabel={`${BASE_CVA.min}°`} maxLabel={`${BASE_CVA.max}°`} value={baseCva}
+        onChange={value => keep('baseCva', String(value), () => { setBaseCva(value); window.dispatchEvent(new Event(BASE_CVA_CHANGED)); })} />
+    </SettingsGroup>,
     data: <SettingsGroup>
       <dl className="space-y-2 text-sm">
         <div className="flex gap-3">
