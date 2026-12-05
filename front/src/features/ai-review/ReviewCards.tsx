@@ -1,10 +1,14 @@
-import type { ReactNode } from 'react';
-import { CircleAlert, Sparkles, Target, ThumbsUp } from 'lucide-react';
-import type { AiReview, AiReviewSection } from './input';
-
-const AREA_COLOR: Record<AiReviewSection['key'], string> = {
-  overall: 'var(--color-border-strong)', upper: 'var(--color-mode-upper)', keyboard: 'var(--color-mode-keyboard)', eye: 'var(--color-mode-eye)',
-};
+import { useState, type ReactNode } from 'react';
+import { CircleAlert, Keyboard, Sparkles, Target, ThumbsUp } from 'lucide-react';
+import { minutesText } from '../dashboard/format';
+import KeyboardKeyExploration from '../keyboard/KeyboardKeyExploration';
+import { exploreKeys } from '../keyboard/keyExploration';
+import { percentLabel } from '../statistics/text';
+import type { AiReview } from './input';
+import NeckCurveChart from './NeckCurveChart';
+import ResultRows from './ResultRows';
+import type { KeyboardResult, ReviewResult } from './reviewResult';
+import './reviewResult.css';
 
 /** The sender line and picture of an app message on the AI 총평 page. */
 export function BotMessage({ time, children, label }: { time?: string; children: ReactNode; label: string }) {
@@ -36,35 +40,66 @@ function ListBlock({ title, icon, items }: { title: string; icon: ReactNode; ite
   );
 }
 
+/** The 학습이력 key heatmap over every judged press of the chosen days; the most typed key starts selected. */
+function KeyboardCard({ keyboard }: { keyboard: KeyboardResult }) {
+  const [selectedKey, setSelectedKey] = useState(() => exploreKeys(keyboard.counts, keyboard.credit)
+    .sort((a, b) => b.total - a.total || a.code.localeCompare(b.code))[0]?.code ?? 'KeyF');
+  return (
+    <section aria-label="키보드" className="review-card space-y-3">
+      <h3 className="review-h3"><Keyboard aria-hidden="true" size={16} className="text-mode-keyboard" />키보드</h3>
+      <p className="review-kb">
+        <span><b>{keyboard.score === null ? '—' : keyboard.score.toFixed(1)}</b>훈련 점수</span>
+        <span><b>{percentLabel(keyboard.consistency)}</b>손가락 일관성</span>
+        <span><b>{keyboard.judged.toLocaleString('ko-KR')}</b>판정한 입력</span>
+      </p>
+      <div className="keyboard-record-detail keyboard-record-plain">
+        <KeyboardKeyExploration counts={keyboard.counts} nearbyCredit={keyboard.credit} policyVersion={keyboard.policyVersion}
+          selectedKey={selectedKey} onSelect={setSelectedKey} />
+      </div>
+    </section>
+  );
+}
+
 const sentAt = (iso: string) => {
   const date = new Date(iso);
   return Number.isNaN(date.getTime()) ? undefined : date.toLocaleTimeString('ko-KR', { hour: 'numeric', minute: '2-digit' });
 };
 
 /**
- * One review as the app's message (Slack layout, 2026-12-01): the headline and the overall paragraph, a paragraph per
- * measured area with its colour bar, then strengths, weaknesses and goals.
+ * One review as the app's message, laid out as 시안 6 결과표 (2026-12-05): the chosen days' measurement, the server's
+ * headline and overall paragraph (it ends with the model's advice), the result table and neck curve made from the
+ * records, then strengths, weaknesses, goals and the key heatmap. `you` names the chosen days on the marks: 오늘, 이날
+ * or 이 기간.
  */
-export default function ReviewCards({ review }: { review: AiReview }) {
-  const [overall, ...areas] = review.sections;
+export default function ReviewCards({ review, result, title, you }: { review: AiReview; result: ReviewResult; title: string; you: string }) {
+  const [overall] = review.sections;
+  const { measured } = result;
+  const estimate = result.rows.some(row => row.estimate);
   return (
     <BotMessage label="받은 총평" time={sentAt(review.generatedAt)}>
-      <section aria-label="총평" className="space-y-1">
-        {review.headline && <h2 className="text-[15.5px] font-extrabold leading-snug text-heading">{review.headline}</h2>}
-        {overall && <p className="text-[13.5px] leading-relaxed text-heading"><b>{overall.title}</b> · {overall.text}</p>}
-      </section>
-      {areas.map(area => (
-        <section key={area.key} aria-label={area.title} className="border-l-4 py-0.5 pl-3" style={{ borderColor: AREA_COLOR[area.key] }}>
-          <h3 className="text-[13px] font-extrabold text-heading">{area.title}</h3>
-          <p className="whitespace-pre-line text-[13px] leading-relaxed text-heading">{area.text}</p>
+      <div className="review-result space-y-3">
+        <header>
+          <h2 className="text-lg font-extrabold leading-snug text-heading">{`${title} 결과예요`}</h2>
+          {measured && <p className="mt-0.5 text-[13px] text-muted">{[`측정 ${minutesText(measured.minutes * 60_000)}`, `${measured.sessions}회`,
+            measured.validRate === null ? '' : `제대로 측정한 시간 ${Math.round(measured.validRate)}%`].filter(Boolean).join(' · ')}</p>}
+        </header>
+        <section aria-label="총평" className="space-y-1">
+          {review.headline && <p className="text-[14.5px] font-extrabold leading-snug text-heading">{review.headline}</p>}
+          {overall && <p className="text-[13.5px] leading-relaxed text-heading"><b>{overall.title}</b> · {overall.text}</p>}
         </section>
-      ))}
-      <div className="grid gap-2.5 @2xl:grid-cols-3">
-        <ListBlock title="잘한 점" icon={<ThumbsUp size={14} />} items={review.strengths} />
-        <ListBlock title="아쉬운 점" icon={<CircleAlert size={14} />} items={review.weaknesses} />
-        <ListBlock title="다음 목표" icon={<Target size={14} />} items={review.goals} />
+        {result.rows.length > 0 && <ResultRows rows={result.rows} you={you} />}
+        {result.curve && <NeckCurveChart curve={result.curve} you={you} />}
+        <div className="grid gap-2.5 @2xl:grid-cols-3">
+          <ListBlock title="잘한 점" icon={<ThumbsUp size={14} />} items={review.strengths} />
+          <ListBlock title="아쉬운 점" icon={<CircleAlert size={14} />} items={review.weaknesses} />
+          <ListBlock title="다음 목표" icon={<Target size={14} />} items={review.goals} />
+        </div>
+        {result.keyboard && <KeyboardCard keyboard={result.keyboard} />}
+        {review.caution && <p className="text-xs text-muted">{review.caution}</p>}
+        {result.rows.length > 0 && <p className="text-xs text-muted">{estimate
+          ? '목 각도는 목 점수로 추정한 값이고, 좋음·주의 구간과 평균은 비교를 위한 참고값이에요. 진단이 아니에요.'
+          : '좋음·주의 구간과 평균은 비교를 위한 참고값이에요. 진단이 아니에요.'}</p>}
       </div>
-      {review.caution && <p className="text-xs text-muted">{review.caution}</p>}
     </BotMessage>
   );
 }

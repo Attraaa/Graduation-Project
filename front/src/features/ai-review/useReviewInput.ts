@@ -1,15 +1,17 @@
-import { useCallback, useSyncExternalStore } from 'react';
+import { useCallback, useMemo, useSyncExternalStore } from 'react';
 import type { KeyboardStored } from '../../../../database/keyboard.ts';
 import { MAX_REVIEW_DAYS, type DailyReviewInput, type ReviewRequest } from '../../../../database/localReview.ts';
 import { getCurrentUser } from '../../utils/authStore';
 import { shiftDate } from '../dashboard/summary';
+import { readNotificationPreferences } from '../notifications/preferences';
 import { recordsApi, recordValue } from '../records/api';
-import { loadDailyPosture } from '../records/dailyPostureReview';
+import { loadDailyPosture, type NeckSession } from '../records/dailyPostureReview';
 import { readLocalReviewResults } from '../records/localReviewResults';
 import { localReviewRevision, subscribeLocalReview } from '../records/reviewRefresh';
 import { useRecordQuery } from '../records/useRecordQuery';
 import { loadDailyEye } from './dailyEye';
-import { buildDailyReviewInput } from './input';
+import { buildDailyReviewInput, keyboardCounts } from './input';
+import { buildReviewResult, USUAL_DAYS } from './reviewResult';
 
 function mergeKeyboardSessions(server: KeyboardStored[], local: KeyboardStored[]) {
   const sessions = new Map(server.map(session => [session.record.id, session]));
@@ -40,32 +42,44 @@ export function useReviewInput(from: string, to = from) {
       if ((await device)?.keyboard.length) return [];
       throw error;
     });
-    const [serverKeyboard, local] = await Promise.all([readKeyboard(), device]);
+    // The result table compares the chosen days with the week before them; without these rows it leaves those parts out.
+    const around = { owner, from: shiftDate(from, -USUAL_DAYS), to };
+    const statistics = Promise.all([
+      recordValue(recordsApi().statistics(around)).catch(() => null),
+      recordValue(recordsApi().eyeStatistics(around)).catch(() => null),
+    ]);
+    const [serverKeyboard, local, [postureRows, eyeRows]] = await Promise.all([readKeyboard(), device, statistics]);
     signal.throwIfAborted();
     const keyboard = mergeKeyboardSessions(serverKeyboard, local?.keyboard ?? []);
     const days: DailyReviewInput[] = [];
+    const sessions: NeckSession[] = [];
     const loadDay = async (date: string) => {
       const localEye = (local?.eye ?? []).filter(session => session.rows.some(row => row.date === date));
       const [posture, eye] = await Promise.all([
         loadDailyPosture(owner, date, signal),
         loadDailyEye(owner, date, localEye, signal),
       ]);
-      return buildDailyReviewInput(date, posture, eye, keyboard);
+      return { day: buildDailyReviewInput(date, posture.review, eye, keyboard), sessions: posture.sessions };
     };
     for (let index = 0; index < dates.length; index += 2) {
       signal.throwIfAborted();
       const batch = await Promise.all(dates.slice(index, index + 2).map(loadDay));
-      for (const day of batch) if (day) days.push(day);
+      for (const loaded of batch) {
+        if (loaded.day) days.push(loaded.day);
+        sessions.push(...loaded.sessions);
+      }
     }
-    return days;
+    return { days, sessions, posture: postureRows, eye: eyeRows, keyboard: keyboardCounts(keyboard, new Set(dates)) };
   }, [owner, from, to]);
   const review = useRecordQuery(`review:${owner}:${from}:${to}:${saved}`, load);
-  const days = review.data ?? [];
+  const days = useMemo(() => review.data?.days ?? [], [review.data]);
+  const result = useMemo(() => review.data?.days.length
+    ? buildReviewResult({ from, ...review.data, alert: readNotificationPreferences().scoreThreshold }) : null, [from, review.data]);
   // Each day's mean and exact late change already include its whole timeline. The range does not need every five-minute bucket.
   const input: ReviewRequest | null = !days.length ? null : from === to ? days[0] : { from, to,
     days: days.map(day => ({ ...day, posture: day.posture && { ...day.posture,
       scores: day.posture.scores.map(score => ({ ...score, periods: [] })),
     } })),
   };
-  return { owner, input, days, loading: review.loading, failed: !!review.error, retry: review.retry };
+  return { owner, input, days, result, loading: review.loading, failed: !!review.error, retry: review.retry };
 }

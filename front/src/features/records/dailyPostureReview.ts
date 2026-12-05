@@ -82,13 +82,54 @@ function measurementClock(tracks: Track[], from: number, to: number) {
   return { duration, elapsedAt };
 }
 
-export function summarizePostureDay(local: DailyTimelineSession[], cloud: RecordDetail[], from: number, to: number): DailyPostureReview | null {
+function dayTracks(local: DailyTimelineSession[], cloud: RecordDetail[], from: number, to: number) {
   const trackKey = (t: Track) => `${t.id}:${t.metric}`;
   const tracksById = new Map(cloud.map(cloudTrack).map(t => [trackKey(t), t]));
   for (const t of local.flatMap(deviceTracks)) {
     if (t.samples.length || !tracksById.has(trackKey(t))) tracksById.set(trackKey(t), t);
   }
-  const tracks = [...tracksById.values()].filter(t => Math.min(t.end, to) > Math.max(t.start, from));
+  return [...tracksById.values()].filter(t => Math.min(t.end, to) > Math.max(t.start, from));
+}
+
+/** Score × valid time of one five-minute bin; `minute` is the bin start counted from the session start. */
+export interface SessionBin { minute: number; weighted: number; valid: number }
+export interface NeckSession { id: string; policy: string; bins: SessionBin[] }
+
+/**
+ * Neck score of each session by time since that session started (AI 총평 curve). Bins keep raw totals so a session
+ * that runs past midnight joins its other day by id.
+ */
+function neckSessions(tracks: Track[], from: number, to: number): NeckSession[] {
+  return tracks.filter(t => t.metric === 'neck').flatMap(track => {
+    const bins = new Map<number, SessionBin>();
+    for (const sample of track.samples) {
+      const start = Math.max(sample.start, from), end = Math.min(sample.end, to);
+      const ratio = Math.min(1, sample.valid / (sample.end - sample.start));
+      for (let at = start; at < end;) {
+        const index = Math.floor((at - track.start) / WINDOW), next = Math.min(end, track.start + (index + 1) * WINDOW);
+        const bin = bins.get(index) ?? { minute: index * WINDOW / MINUTE, weighted: 0, valid: 0 };
+        bin.weighted += sample.mean * (next - at) * ratio;
+        bin.valid += (next - at) * ratio;
+        bins.set(index, bin);
+        at = next;
+      }
+    }
+    const filled = [...bins.values()].filter(bin => bin.valid > 0).sort((a, b) => a.minute - b.minute);
+    return filled.length ? [{ id: track.id, policy: track.policy, bins: filled }] : [];
+  });
+}
+
+export interface PostureDay { review: DailyPostureReview | null; sessions: NeckSession[] }
+export function postureDay(local: DailyTimelineSession[], cloud: RecordDetail[], from: number, to: number): PostureDay {
+  const tracks = dayTracks(local, cloud, from, to);
+  return { review: summarizeTracks(tracks, from, to), sessions: neckSessions(tracks, from, to) };
+}
+
+export function summarizePostureDay(local: DailyTimelineSession[], cloud: RecordDetail[], from: number, to: number): DailyPostureReview | null {
+  return summarizeTracks(dayTracks(local, cloud, from, to), from, to);
+}
+
+function summarizeTracks(tracks: Track[], from: number, to: number): DailyPostureReview | null {
   const { duration, elapsedAt } = measurementClock(tracks, from, to);
   if (duration <= 0) return null;
   const cutoff = Math.max(0, duration - 10 * MINUTE);
@@ -135,7 +176,7 @@ export function summarizePostureDay(local: DailyTimelineSession[], cloud: Record
   return scores.length ? { sessions: new Set(tracks.map(t => t.id)).size, measuredMinutes: minute(duration), scores } : null;
 }
 
-export async function loadDailyPosture(owner: string, date: string, signal?: AbortSignal): Promise<DailyPostureReview | null> {
+export async function loadDailyPosture(owner: string, date: string, signal?: AbortSignal): Promise<PostureDay> {
   const midnight = new Date(`${date}T00:00:00`);
   const tomorrow = new Date(midnight);
   tomorrow.setDate(tomorrow.getDate() + 1);
@@ -149,8 +190,8 @@ export async function loadDailyPosture(owner: string, date: string, signal?: Abo
   signal?.throwIfAborted();
   if (device.status === 'rejected') throw device.reason;
   if (synced.status === 'rejected') {
-    const local = summarizePostureDay(device.value, [], from, to);
-    if (local) return local;
+    const local = postureDay(device.value, [], from, to);
+    if (local.review) return local;
     throw synced.reason;
   }
   const available = new Set(device.value.flatMap(session => {
@@ -169,5 +210,5 @@ export async function loadDailyPosture(owner: string, date: string, signal?: Abo
     signal?.throwIfAborted();
     details.push(...batch);
   }
-  return summarizePostureDay(device.value, details, from, to);
+  return postureDay(device.value, details, from, to);
 }

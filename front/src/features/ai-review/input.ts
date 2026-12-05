@@ -20,23 +20,31 @@ const oneDecimal = (value: number) => Math.round(value * 10) / 10;
 const percent = (value: number | null) => value === null ? null : oneDecimal(Math.min(100, Math.max(0, value)));
 const postureLabel = { neck: '목', balance: '좌우 균형', shoulder: '어깨' };
 
-function keyboardForDate(sessions: KeyboardStored[], date: string): DailyReviewInput['keyboard'] {
+/** Key counts on the given dates, the policy of the latest session among them and the nearby credit they were scored with. */
+export function keyboardCounts(sessions: KeyboardStored[], dates: ReadonlySet<string>) {
   const counts: KeyboardCount[] = [];
   let nearbyCount = 0;
   let nearbyScoreSum = 0;
+  let latest: KeyboardStored['record'] | null = null;
   for (const session of sessions) {
+    const before = counts.length;
     for (const row of session.counts) {
-      if (row.date !== date) continue;
+      if (!dates.has(row.date)) continue;
       counts.push(row);
       if (row.verdict === 'nearby') {
         nearbyCount += row.count;
         nearbyScoreSum += row.count * session.record.nearbyCredit;
       }
     }
+    if (counts.length > before && (!latest || session.record.updatedAt > latest.updatedAt)) latest = session.record;
   }
-  if (!counts.length) return null;
   // A nearby press retains the credit in effect when it was recorded.
-  const credit = nearbyCount ? nearbyScoreSum / nearbyCount : 70;
+  return { counts, credit: nearbyCount ? nearbyScoreSum / nearbyCount : 70, policyVersion: latest?.policyVersion ?? '' };
+}
+
+function keyboardForDate(sessions: KeyboardStored[], date: string): DailyReviewInput['keyboard'] {
+  const { counts, credit } = keyboardCounts(sessions, new Set([date]));
+  if (!counts.length) return null;
   const current = keyboardSummary(counts, credit);
   const frequentKeys = exploreKeys(counts, credit)
     .filter(key => key.valid >= 10 && key.nearby + key.mismatch > 0)

@@ -1,0 +1,51 @@
+/* AI 총평 결과표 (시안 6, 2026-12-05): each value above short reference bands, its marks and 평소 under the track. */
+.review-result { word-break: keep-all; }
+.review-card { min-width: 0; border: 1px solid var(--color-border); border-radius: 10px; background: var(--color-surface); padding: 14px 16px; }
+.review-card.is-rows { padding-block: 2px; }
+.review-h3 { display: flex; align-items: center; gap: 8px; font-size: 14.5px; font-weight: 800; color: var(--color-heading); }
+.review-dot { width: 8px; height: 8px; flex: none; border-radius: 50%; }
+.review-est { margin-left: 2px; padding: 0 4px; border: 1px solid var(--color-border); border-radius: 4px; color: var(--color-muted); font-size: 11px; font-weight: 700; line-height: 16px; }
+
+.review-pos { display: grid; grid-template-columns: 150px minmax(0, 1fr); gap: 18px; align-items: center; padding: 14px 0; }
+.review-pos + .review-pos { border-top: 1px solid var(--color-surface-strong); }
+.review-pos-name { display: flex; align-items: center; gap: 6px; color: var(--color-muted); font-size: 13px; font-weight: 700; }
+.review-pos-value { margin-top: 2px; color: var(--color-heading); font-size: 26px; font-weight: 800; line-height: 1.2; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+.review-pos-value small { margin-left: 3px; color: var(--color-muted); font-size: 13px; font-weight: 700; }
+.review-chip { display: inline-flex; align-items: center; height: 22px; margin-top: 4px; padding: 0 8px; border-radius: 6px; background: var(--color-surface-strong); color: var(--color-heading); font-size: 12px; font-weight: 800; }
+.review-chip.is-good { background: var(--color-primary-soft); color: var(--color-primary-soft-text); }
+.review-pos-sub { margin-top: 3px; color: var(--color-muted); font-size: 12px; }
+
+.review-scale { position: relative; padding: 26px 0 22px; }
+.review-track { display: flex; gap: 2px; height: 24px; }
+.review-track span { display: flex; align-items: center; justify-content: center; overflow: hidden; background: var(--color-surface-strong); color: var(--color-text-light); font-size: 11.5px; font-weight: 700; white-space: nowrap; }
+.review-track span:first-child { border-radius: 6px 0 0 6px; }
+.review-track span:last-child { border-radius: 0 6px 6px 0; }
+.review-track span.is-good { background: var(--color-primary-soft-strong); color: var(--color-primary-soft-text); }
+/* The band holding the value moves its name to the side away from the value's line. */
+.review-track span.is-left { justify-content: flex-start; padding-left: 10px; }
+.review-track span.is-right { justify-content: flex-end; padding-right: 10px; }
+
+/* The value's line, marks and 평소 keep their x; only their names shift at the ends or beside each other. */
+.review-you, .review-mark, .review-usual { position: absolute; top: 0; bottom: 0; width: 0; }
+.review-you { z-index: 1; }
+.review-you em, .review-mark span, .review-usual span { position: absolute; left: 0; transform: translateX(-50%); white-space: nowrap; }
+.review-you em { top: 0; padding: 0 6px; border-radius: 5px; background: var(--color-heading); color: var(--color-surface); font-size: 11.5px; font-style: normal; font-weight: 800; line-height: 18px; }
+.review-you i { position: absolute; top: 17px; left: -1px; width: 2px; height: 32px; border-radius: 1px; background: var(--color-heading); }
+.review-mark i { position: absolute; top: 23px; left: -1px; width: 2px; height: 33px; border-radius: 1px; background: var(--color-text-light); }
+.review-mark span, .review-usual span { bottom: 0; color: var(--color-muted); font-size: 11.5px; line-height: 1.2; }
+.review-usual i { position: absolute; bottom: 15px; left: -5px; width: 0; height: 0; border-right: 5px solid transparent; border-bottom: 6px solid var(--color-text-light); border-left: 5px solid transparent; }
+.review-scale .is-start > em, .review-scale .is-start > span { transform: translateX(-6px); }
+.review-scale .is-end > em, .review-scale .is-end > span { transform: translateX(calc(-100% + 6px)); }
+
+.review-legend { display: flex; flex-wrap: wrap; gap: 6px 14px; color: var(--color-heading); font-size: 12.5px; }
+.review-legend span { display: inline-flex; align-items: center; gap: 6px; }
+.review-legend i { width: 14px; border-top: 2px solid; }
+.review-legend i.is-bold { border-top-width: 3px; }
+.review-legend i.is-dashed { border-top-style: dashed; }
+.review-chart-note { paint-order: stroke; stroke: var(--color-surface); stroke-width: 4px; stroke-linejoin: round; }
+.review-kb { display: flex; flex-wrap: wrap; gap: 6px 18px; color: var(--color-muted); font-size: 12.5px; }
+.review-kb b { margin-right: 3px; color: var(--color-heading); font-size: 17px; font-weight: 800; font-variant-numeric: tabular-nums; }
+
+@container (max-width: 520px) {
+  .review-pos { grid-template-columns: minmax(0, 1fr); gap: 4px; }
+}

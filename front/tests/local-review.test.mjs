@@ -70,6 +70,35 @@ test('daily posture cuts midnight, deduplicates synced sessions and compares the
   assert.deepEqual(changed.scores[0].periods, []);
 });
 
+test('neck sessions count five-minute bins from each session start, also for a session that began before midnight', async () => {
+  const compiled = await build({ entryPoints: ['src/features/records/dailyPostureReview.ts'],
+    bundle: true, write: false, platform: 'node', format: 'esm' });
+  const { postureDay } = await import('data:text/javascript;base64,' + Buffer.from(compiled.outputFiles[0].text).toString('base64'));
+  const from = new Date('2026-12-02T00:00:00+09:00').getTime();
+  const minute = 60_000, to = from + 1440 * minute;
+  const id = '10223344-5566-7788-99aa-bbccddeeff02';
+  const local = {
+    id, startedAt: from + 60 * minute, endedAt: from + 72 * minute,
+    scorePolicyVersions: { neck: 'upper-body-neck-e19-v1-test', shoulder: 'upper-body-balance-v1-test' },
+    neck: { validMs: 12 * minute, meanPoints: 75, mostObservedBand: null },
+    shoulder: { validMs: 0, meanPoints: null, mostObservedBand: null },
+    points: Array.from({ length: 720 }, (_, i) => ({ second: i + 1, neck: i < 300 ? 90 : 60,
+      neckValidMs: i < 300 ? 1000 : 500, shoulder: null, shoulderValidMs: 0 })),
+  };
+  const start = from - 3 * minute;
+  const night = { record: { id: 'night:turtle', startedAt: start, updatedAt: start + 10 * minute, mode: 'turtle', scorePolicyVersion: 'upper-body-neck-e19-v1-test' },
+    buckets: Array.from({ length: 10 }, (_, i) => ({ minute: start + i * minute, validMs: minute, scoreTimeSum: 80 * minute })) };
+  const { review, sessions } = postureDay([local], [night], from, to);
+  assert.equal(review.sessions, 2);
+  assert.deepEqual(sessions, [
+    { id: 'night', policy: 'upper-body-neck-e19-v1-test', bins: [
+      { minute: 0, weighted: 80 * 2 * minute, valid: 2 * minute }, { minute: 5, weighted: 80 * 5 * minute, valid: 5 * minute }] },
+    { id, policy: 'upper-body-neck-e19-v1-test', bins: [
+      { minute: 0, weighted: 90 * 5 * minute, valid: 5 * minute }, { minute: 5, weighted: 60 * 2.5 * minute, valid: 2.5 * minute },
+      { minute: 10, weighted: 60 * minute, valid: minute }] },
+  ]);
+});
+
 test('finishing eye and keyboard records saves review data under the signed-in owner while AWS is offline', async t => {
   const originalFetch = globalThis.fetch;
   globalThis.window = { dispatchEvent() {} };
