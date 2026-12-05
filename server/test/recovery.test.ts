@@ -315,9 +315,14 @@ test('MySQL persists rate counters across API instances and atomically limits co
   const first = mysqlRequestLimits(db.pool), second = mysqlRequestLimits(db.pool);
   const rules = [limit('test:account', 4, 3600), limit('test:global', 6, 3600)];
   const results = await Promise.all(Array.from({ length: 9 }, (_, index) => (index % 2 ? first : second).reserve(rules)));
-  assert.equal(results.filter(wait => wait === 0).length, 4);
+  const accepted = results.filter(({ wait }) => wait === 0);
+  assert.equal(accepted.length, 4);
   const restarted = mysqlRequestLimits(db.pool);
-  assert.ok(await restarted.reserve(rules) > 0);
+  assert.ok((await restarted.reserve(rules)).wait > 0);
+  // A refund from one instance frees exactly one slot for every instance.
+  await accepted[0].refund();
+  assert.equal((await restarted.reserve(rules)).wait, 0);
+  assert.ok((await first.reserve(rules)).wait > 0);
   const leases = await Promise.all([first.lease('test:ai', 2, 60), second.lease('test:ai', 2, 60), restarted.lease('test:ai', 2, 60)]);
   const release = leases.filter(lease => lease !== null);
   assert.equal(release.length, 2);
@@ -368,8 +373,8 @@ test('006 keeps existing users and accepts their unversioned sessions while enab
   assert.equal(profile.status, 200);
   assert.equal((await profile.json()).email, 'member@example.com');
   const rules = [limit('migration:member', 1, 3600)];
-  assert.equal(await limits.reserve(rules), 0);
-  assert.ok(await limits.reserve(rules) > 0);
+  assert.equal((await limits.reserve(rules)).wait, 0);
+  assert.ok((await limits.reserve(rules)).wait > 0);
 });
 
 const backends: [string, Open, false | string][] = [

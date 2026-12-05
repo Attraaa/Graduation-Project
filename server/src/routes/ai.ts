@@ -5,11 +5,10 @@ import { asyncHandler, HttpError } from '../http.js';
 import { parseReviewInput, type Review, type Reviewer } from '../services/aiReview.js';
 import { enforce, limit, memoryRequestLimits, type RequestLimits } from '../services/requestLimits.js';
 
-const HOURLY_LIMIT = 10;
-
 /**
  * AI 총평. 미니 PC 연결이 설정되지 않으면 503으로 알려 줍니다.
  * 만든 총평은 저장하지 않고 요청한 화면에만 돌려줍니다.
+ * 계정별 시간당 제한은 없고(2026-12-05, 미니 PC의 로컬 모델이라 호출 비용이 없음) 서버 전체의 시간당 90회만 셉니다.
  */
 export function createAiRouter(reviewer: Reviewer | null, auth: Auth, limits: RequestLimits = memoryRequestLimits()) {
   const router = Router();
@@ -31,9 +30,12 @@ export function createAiRouter(reviewer: Reviewer | null, auth: Auth, limits: Re
         const free = await limits.lease('ai:active', 2, 120);
         if (!free) throw new HttpError(429, 'AI 총평을 만들고 있어요. 잠시 후 다시 시도해 주세요.', 5);
         try {
-          await enforce(limits, [limit(`ai:account:${userId}`, HOURLY_LIMIT, 3600), limit('ai:total', 90, 3600)],
-            'AI 총평 요청 한도에 도달했어요. 잠시 후 다시 시도해 주세요.');
-          const review = await reviewer(input);
+          const refund = await enforce(limits, [limit('ai:total', 90, 3600)], 'AI 총평 요청 한도에 도달했어요. 잠시 후 다시 시도해 주세요.');
+          const review = await reviewer(input).catch(async (error: unknown) => {
+            // 503 means the mini PC was busy or unreachable and wrote nothing, so the attempt does not count.
+            if (error instanceof HttpError && error.status === 503) await refund().catch(() => {});
+            throw error;
+          });
           // Older app builds read summary, strengths and improvements.
           return {
             ...review,

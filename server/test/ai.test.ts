@@ -86,9 +86,9 @@ test('the review route needs a login and reports a missing gateway without calli
   assert.match((await response.json()).message, /미니 PC/);
 });
 
-test('valid input returns the review and its time; invalid input never reaches the model; ten reviews per hour', async (t) => {
+test('valid input returns the review and its time; invalid input never reaches the model; only the server total is capped', async (t) => {
   const calls: ReviewInput[] = [];
-  const request = await start(t, async (value) => { calls.push(value); return review; });
+  const request = await start(t, async (value) => { calls.push(value); return review; }, memoryRequestLimits(() => 1_800_000_001));
   const response = await request(input);
   assert.equal(response.status, 200);
   const { generatedAt, ...body } = await response.json();
@@ -97,9 +97,32 @@ test('valid input returns the review and its time; invalid input never reaches t
   assert.ok(Number.isFinite(Date.parse(generatedAt)));
   assert.equal((await request({ ...input, date: '2026-11-31' })).status, 400);
   assert.deepEqual(calls, [input]);
-  for (let count = 1; count < 10; count += 1) assert.equal((await request(input)).status, 200);
+  // One account is no longer held to ten an hour (2026-12-05); the server-wide 90 still applies.
+  for (let count = 1; count < 90; count += 1) assert.equal((await request(input)).status, 200);
+  const blocked = await request(input);
+  assert.equal(blocked.status, 429);
+  assert.ok(blocked.headers.has('retry-after'));
+  assert.equal(calls.length, 90);
+});
+
+test('a busy or unreachable mini PC gives the slot back; timeouts and unusable answers keep it', async t => {
+  const written = async () => Response.json({ summary: '화면을 볼 때 턱을 가볍게 당겨 보세요.', model: 'gemma3:4b' });
+  let reply: () => Promise<Response> = written;
+  const reviewer = createMiniPcReviewer('https://mini.example/review', () => reply());
+  const request = await start(t, reviewer, memoryRequestLimits(() => 1_800_000_001));
+  for (let count = 0; count < 88; count += 1) assert.equal((await request(input)).status, 200);
+  const busyOrOffline = [async () => new Response(null, { status: 429 }), async () => new Response(null, { status: 503 }),
+    async (): Promise<Response> => { throw new TypeError('fetch failed'); }];
+  for (const failure of busyOrOffline) {
+    reply = failure;
+    assert.equal((await request(input)).status, 503);
+  }
+  reply = async () => new Response('invalid');
+  assert.equal((await request(input)).status, 502);
+  reply = async () => new Response(null, { status: 504 });
+  assert.equal((await request(input)).status, 504);
+  reply = written;
   assert.equal((await request(input)).status, 429);
-  assert.equal(calls.length, 10);
 });
 
 test('identical in-flight reviews share one generation; the active budget is shared between API instances', async t => {

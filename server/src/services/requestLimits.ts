@@ -3,16 +3,22 @@ import type { Pool, RowDataPacket } from 'mysql2/promise';
 import { HttpError } from '../http.js';
 
 type Rule = { key: string; max: number; seconds: number };
+/** wait is 0 when every window took the request; refund gives that hit back in the windows that counted it. */
+export interface Reservation { wait: number; refund(): Promise<void> }
 export interface RequestLimits {
-  reserve(rules: Rule[]): Promise<number>;
+  reserve(rules: Rule[]): Promise<Reservation>;
   lease(prefix: string, capacity: number, seconds: number): Promise<(() => Promise<void>) | null>;
 }
 
 export const limit = (key: string, max: number, seconds: number): Rule => ({ key, max, seconds });
 
+const nothingToRefund = async () => {};
+
+/** Counts the request or throws 429; the returned refund un-counts it when the work never happened. */
 export async function enforce(limits: RequestLimits, rules: Rule[], message: string) {
-  const wait = await limits.reserve(rules);
+  const { wait, refund } = await limits.reserve(rules);
   if (wait > 0) throw new HttpError(429, message, wait);
+  return refund;
 }
 
 const expires = (seconds: number, now: number) => (Math.floor(now / seconds) + 1) * seconds;
@@ -50,7 +56,11 @@ export function mysqlRequestLimits(pool: Pool): RequestLimits {
           void pool.query('DELETE FROM request_limits WHERE expires_at < ? LIMIT 1000', [now]).catch(() => {});
           void pool.query('DELETE FROM request_leases WHERE expires_at < ? LIMIT 1000', [now]).catch(() => {});
         }
-        return wait;
+        // The bucket ids name the windows that counted the hit, so a refund after a rollover never frees a slot in the next one.
+        const refund = async () => {
+          for (const { key } of buckets) await pool.query('UPDATE request_limits SET hits = hits - 1 WHERE bucket_id = ? AND hits > 0', [key]);
+        };
+        return { wait, refund: wait > 0 ? nothingToRefund : refund };
       } catch (error) { await connection.rollback(); throw error; }
       finally { connection.release(); }
     },
@@ -79,8 +89,17 @@ export function memoryRequestLimits(clock = () => Math.floor(Date.now() / 1000))
       for (const [key, window] of windows) if (window.end <= now) windows.delete(key);
       const buckets = rules.map(rule => ({ rule, window: windows.get(rule.key) ?? { end: expires(rule.seconds, now), hits: 0 } }));
       const wait = Math.max(0, ...buckets.filter(({ rule, window }) => window.hits >= rule.max).map(({ window }) => window.end - now));
-      if (!wait) for (const { rule, window } of buckets) windows.set(rule.key, { ...window, hits: window.hits + 1 });
-      return wait;
+      if (wait) return { wait, refund: nothingToRefund };
+      for (const { rule, window } of buckets) windows.set(rule.key, { ...window, hits: window.hits + 1 });
+      return {
+        wait,
+        refund: async () => {
+          for (const { rule, window: { end } } of buckets) {
+            const current = windows.get(rule.key);
+            if (current?.end === end && current.hits > 0) windows.set(rule.key, { ...current, hits: current.hits - 1 });
+          }
+        },
+      };
     },
     async lease(prefix, capacity, seconds) {
       const now = clock(), expires = now + seconds;
