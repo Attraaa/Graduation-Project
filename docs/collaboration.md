@@ -61,7 +61,7 @@ README와 docs/collaboration.md, docs/evaluation.md를 읽어.
 
 ## 안구 모드 담당 경계
 
-안구 계산·정책·영상 처리는 `front/src/features/eye/`가 소유합니다. 2026-11-23부터 `EyeMonitor`는 FaceLandmarker의 머리 행렬 출력을 켜고 얼굴 결과를 `onFace`로 상체 목 모델에 넘깁니다(깜빡임 계산과 랜드마크는 그대로). 옵션을 바꿀 때는 E19 학습 조건(`config.json`의 runtime_requirements)과 맞는지 목 점수 담당과 함께 확인합니다. 2026-10-10부터 독립 `EyeSession` 화면은 제거하고 `EyeMonitor(shared)`가 상체의 기존 변환 영상과 스트림을 빌립니다. 카메라 시작/해제는 `PostureMonitor`가 소유하고 깜빡임은 `PostureMetrics`에서 빈도와 평균으로 표시합니다. 공통 기록·서버 계약은 연결 담당자가 조정합니다. 안구 정책 변경은 `eyePolicy.ts`, 안구 테스트, [eye-mode.md](eye-mode.md)를 함께 갱신합니다. 안구 결과는 공통 MySQL/HTTP 경계에 저장하고 기존 안구 통계·학습이력에서 조회합니다.
+안구 계산·정책·영상 처리는 `front/src/features/eye/`가 소유합니다. 2026-11-23부터 `EyeMonitor`는 FaceLandmarker의 머리 행렬 출력을 켜고 얼굴 결과를 `onFace`로 상체 목 모델에 넘깁니다(깜빡임 계산과 랜드마크는 그대로). 2026-12-07부터 FaceLandmarker는 Worker(`faceWorker.ts`)에서 돌고, 분석을 보내기 직전 `onFacePending`으로 알려 상체 쪽이 같은 프레임의 얼굴을 기다리게 합니다(`posture/e19/frame.ts`). 옵션은 Worker와 화면 스레드 대체 경로가 함께 쓰는 `faceProtocol.ts`의 `FACE_OPTIONS`에 있습니다. 옵션을 바꿀 때는 E19 학습 조건(`config.json`의 runtime_requirements)과 맞는지 목 점수 담당과 함께 확인합니다. 2026-10-10부터 독립 `EyeSession` 화면은 제거하고 `EyeMonitor(shared)`가 상체의 기존 변환 영상과 스트림을 빌립니다. 카메라 시작/해제는 `PostureMonitor`가 소유하고 깜빡임은 `PostureMetrics`에서 빈도와 평균으로 표시합니다. 공통 기록·서버 계약은 연결 담당자가 조정합니다. 안구 정책 변경은 `eyePolicy.ts`, 안구 테스트, [eye-mode.md](eye-mode.md)를 함께 갱신합니다. 안구 결과는 공통 MySQL/HTTP 경계에 저장하고 기존 안구 통계·학습이력에서 조회합니다.
 
 ## 상체 통합 담당 경계 (2026-10-02)
 

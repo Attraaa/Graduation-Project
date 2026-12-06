@@ -27,7 +27,8 @@ export function drawKeyboardFrame(canvas: HTMLCanvasElement, video: HTMLVideoEle
   context.save(); context.clearRect(0, 0, width, height); context.translate(width * (.5 + frame.panX), height * (.5 + frame.panY));
   context.scale(frame.zoom * (camera.flipX ? -1 : 1), frame.zoom * (camera.flipY ? -1 : 1));
   context.rotate(crop.radians); context.scale(crop.scale, crop.scale);
-  context.filter = `brightness(${camera.brightness}%) contrast(${camera.contrast}%)`;
+  // The default 100%/100% is the same image; skipping it avoids a filter pass on every frame.
+  context.filter = camera.brightness === 100 && camera.contrast === 100 ? 'none' : `brightness(${camera.brightness}%) contrast(${camera.contrast}%)`;
   context.drawImage(video, crop.x, crop.y, crop.width, crop.height, -crop.width / 2, -crop.height / 2, crop.width, crop.height);
   context.restore(); return true;
 }

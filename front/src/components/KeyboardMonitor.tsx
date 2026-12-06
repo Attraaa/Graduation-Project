@@ -19,6 +19,7 @@ import { addLiveScore } from '../features/keyboard/liveScore'
 import { keyboardCountKey, parseInputQuality } from '../../../database/keyboard'
 import type { KeyboardCount } from '../../../database/keyboard'
 import { localDateKey } from '../../../database/contracts'
+import { createFrameEncoder } from '../features/keyboard/frameEncoder'
 
 interface KeyboardMonitorProps {
   isRunning: boolean
@@ -141,7 +142,7 @@ export default function KeyboardMonitor({ isRunning, paused = false, deviceId, r
     let frameTimer: ReturnType<typeof setInterval> | undefined
     let mappingTimer: ReturnType<typeof setInterval> | undefined
     let settingsTimer: ReturnType<typeof setInterval> | undefined
-    const analysisCanvas = document.createElement('canvas')
+    const encoder = createFrameEncoder()
     let mappingSignature = ''
     let lastFingerAt = 0
     let lastVideoTime = -1
@@ -246,16 +247,14 @@ export default function KeyboardMonitor({ isRunning, paused = false, deviceId, r
       if (!source?.width || !source.height) return
       if (runtime.current.videoTime === lastVideoTime || runtime.current.frameAt === null) return
       lastVideoTime = runtime.current.videoTime
-      const canvas = analysisCanvas
       const width = Math.min(960, source.width), height = Math.round(source.height * width / source.width)
-      if (canvas.width !== width || canvas.height !== height) { canvas.width = width; canvas.height = height }
       const capturedAt = runtime.current.frameAt
       const encodingStarted = performance.now()
-      canvas.getContext('2d')?.drawImage(source, 0, 0, width, height)
-      if (overlayRef.current && !mappingRef.current) { overlayRef.current.width = canvas.width; overlayRef.current.height = canvas.height }
+      if (overlayRef.current && !mappingRef.current) { overlayRef.current.width = width; overlayRef.current.height = height }
       const sentRevision = revision
       frameInFlight = true
-      canvas.toBlob(blob => {
+      // Encoded in a worker: toBlob waited for idle time, which a busy page (upper-body analysis) did not have.
+      void encoder.encode(source, width, height, .72).catch(() => null).then(blob => {
         if (abort.signal.aborted || pausedRef.current || sentRevision !== revision || !socket?.connected) { frameInFlight = false; return }
         if (!blob) { frameInFlight = false; return }
         const encodedAt = performance.now()
@@ -274,7 +273,7 @@ export default function KeyboardMonitor({ isRunning, paused = false, deviceId, r
           lastFingerAt = capturedAt
           drawOverlay(overlayRef.current, mappingRef.current, fingersRef.current, latestRef.current)
         })
-      }, 'image/jpeg', .72)
+      })
     }
 
     const keyDown = (event: KeyboardEvent) => {
@@ -400,6 +399,7 @@ export default function KeyboardMonitor({ isRunning, paused = false, deviceId, r
 
     return () => {
       abort.abort()
+      encoder.close()
       pauseAnalysis.current = () => {}
       clearInterval(frameTimer)
       clearInterval(mappingTimer)

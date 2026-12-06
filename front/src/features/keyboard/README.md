@@ -107,7 +107,11 @@ The live score on the home card, its graph, the overlay and the keyboard alert i
 the whole-number average of the last 50 judged presses (`liveScore.ts`); stored
 data stays counts per date/key/finger/verdict.
 Preview RAF is independent of the one-in-flight asynchronous binary JPEG pipeline
-(up to 20Hz opportunities); old fingertips expire after 500ms. See the full
+(up to 20Hz opportunities); old fingertips expire after 500ms. Since 2026-12-07 the
+frame is still scaled on the page, and that small frame is JPEG-encoded in a worker
+(`frameEncoder.ts`, OffscreenCanvas `convertToBlob`); `canvas.toBlob` waited for
+main-thread idle time, which the upper-body analysis took away on slower PCs, and is
+now only the fallback. See the full
 [camera contract](../../../../docs/camera-settings.md) and its validation limits.
 
 Starting keyboard monitoring observes Moti input and the apps approved in Settings;

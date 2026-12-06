@@ -3,7 +3,8 @@ import type { Pose, Results } from '@mediapipe/pose';
 import { initializeMediaPipe } from '../features/session/mediaPipeInitialization.ts';
 import { scheduleAnalysisFrame } from '../features/session/analysisFrame.ts';
 
-export type PoseResultsCallback = (results: Results, capturedAtMs: number) => void;
+/** A returned promise holds the next frame until it settles (the neck model pairs a frame with that frame's face first). */
+export type PoseResultsCallback = (results: Results, capturedAtMs: number) => void | Promise<void>;
 type PoseConstructor = typeof Pose;
 const scriptLoads = new Map<string, Promise<void>>();
 // A React remount creates a new controller before the old WASM teardown may finish.
@@ -35,6 +36,7 @@ async function loadPoseConstructor(): Promise<PoseConstructor> {
 interface PoseRun {
   pose: Pose;
   pending: Promise<void> | null;
+  after: Promise<void> | null;
   frameRequest: (() => void) | null;
   processing: boolean;
   lastVideoTime: number;
@@ -83,7 +85,7 @@ export function createMediaPipeController(
       const assetRoot = new URL('mediapipe/pose/', document.baseURI);
       const run: PoseRun = {
         pose: new Constructor({ locateFile: file => new URL(file, assetRoot).href }),
-        pending: null, frameRequest: null, processing: false, lastVideoTime: -1,
+        pending: null, after: null, frameRequest: null, processing: false, lastVideoTime: -1,
         capturedAtMs: 0, removeAbortListener: () => undefined,
       };
       active = run;
@@ -95,7 +97,7 @@ export function createMediaPipeController(
         smoothSegmentation: false, minDetectionConfidence: 0.5, minTrackingConfidence: 0.5,
       });
       run.pose.onResults(results => {
-        if (active === run && run.processing && !signal?.aborted) onResults(results, run.capturedAtMs);
+        if (active === run && run.processing && !signal?.aborted) run.after = onResults(results, run.capturedAtMs) ?? null;
       });
       run.pending = initializeMediaPipe(() => run.pose.initialize());
       await run.pending;
@@ -113,7 +115,9 @@ export function createMediaPipeController(
     }
   };
 
-  const startProcessing = (video: HTMLVideoElement, image?: () => HTMLCanvasElement | HTMLVideoElement, enabled: () => boolean = () => true) => {
+  /** `schedule` picks when the next frame is taken (default: the analysis timer); it returns a cancel function. */
+  const startProcessing = (video: HTMLVideoElement, image?: () => HTMLCanvasElement | HTMLVideoElement, enabled: () => boolean = () => true,
+    schedule: (next: () => void) => () => void = next => scheduleAnalysisFrame(() => next())) => {
     const run = active;
     if (!run || run.pending || run.processing) return;
     run.processing = true;
@@ -127,6 +131,7 @@ export function createMediaPipeController(
         try {
           run.pending = run.pose.send({ image: image?.() ?? video });
           await run.pending;
+          if (run.after) await run.after;
         } catch (error) {
           if (active === run) {
             events.onError(error instanceof Error ? error.message : String(error));
@@ -135,9 +140,10 @@ export function createMediaPipeController(
           return;
         } finally {
           run.pending = null;
+          run.after = null;
         }
       }
-      if (active === run && run.processing) run.frameRequest = scheduleAnalysisFrame(() => void processFrame());
+      if (active === run && run.processing) run.frameRequest = schedule(() => void processFrame());
     };
     void processFrame();
   };
@@ -161,7 +167,8 @@ export const useMediaPipe = () => {
   }, []);
   const initMediaPipe = useCallback((onResults: PoseResultsCallback, signal?: AbortSignal) =>
     controller.current?.initMediaPipe(onResults, signal) ?? Promise.resolve(null), []);
-  const startProcessing = useCallback((video: HTMLVideoElement, image?: () => HTMLCanvasElement | HTMLVideoElement, enabled?: () => boolean) => controller.current?.startProcessing(video, image, enabled), []);
+  const startProcessing = useCallback((video: HTMLVideoElement, image?: () => HTMLCanvasElement | HTMLVideoElement, enabled?: () => boolean,
+    schedule?: (next: () => void) => () => void) => controller.current?.startProcessing(video, image, enabled, schedule), []);
   const stopProcessing = useCallback(() => controller.current?.stopProcessing() ?? Promise.resolve(), []);
   return { canvasRef, initMediaPipe, startProcessing, stopProcessing, aiError, isLoaded };
 };

@@ -172,6 +172,58 @@ test('each pose frame takes the face of the same video frame, else the nearest w
   assert.equal(faces.match(112, 0.5, undefined, 2).t, 111);
 });
 
+test('a pose frame waits for a face analysis sent within 70 ms that is still running, at most a limit', async () => {
+  const faces = createFaceBuffer();
+  const sample = (t, videoTime) => ({ t, videoTime, generation: 1, faces: [], matrices: [] });
+  assert.equal(faces.settled(100, 1), null); // nothing running: pair at once
+  faces.push(sample(67, 0.067));
+  const ended = faces.expect(100, 1);
+  assert.equal(faces.settled(171, 1), null); // sent more than 70 ms away
+  assert.equal(faces.settled(100, 2), null); // another camera generation
+  let woke = false;
+  const waiting = faces.settled(110, 1);
+  void waiting.then(() => { woke = true; });
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(woke, false);
+  assert.equal(faces.match(110, 0.1, undefined, 1).t, 67); // without waiting: the previous frame's face
+  faces.push(sample(100, 0.1));
+  await waiting;
+  assert.equal(faces.match(110, 0.1, undefined, 1).t, 100); // the same frame, as when both ran on one thread
+  ended(); // after push: nothing left to end
+  const dropped = faces.expect(200, 1);
+  const afterDrop = faces.settled(205, 1);
+  dropped(); // answer discarded (pause, new reference) or failed
+  await afterDrop;
+  faces.expect(300, 1);
+  const started = performance.now();
+  await faces.settled(305, 1, undefined, 25); // no answer: give up after the limit and use the usual rule
+  assert.ok(performance.now() - started >= 20);
+  faces.expect(400, 1);
+  const cleared = faces.settled(401, 1);
+  faces.clear();
+  await cleared;
+});
+
+test('the pose analysis takes its next frame right after a face analysis is sent, else after a limit', async () => {
+  const faces = createFaceBuffer();
+  const taken = [];
+  faces.afterSend(() => taken.push('first'));
+  faces.afterSend(() => taken.push('second'));
+  faces.expect(10, 1);
+  assert.deepEqual(taken, []); // not inside the sender's own call: it snapshots the canvas first
+  await Promise.resolve();
+  assert.deepEqual(taken, ['first', 'second']);
+  faces.expect(20, 1); // nobody waiting now
+  const cancel = faces.afterSend(() => taken.push('cancelled'));
+  cancel();
+  faces.expect(30, 1);
+  await Promise.resolve();
+  const started = performance.now();
+  await new Promise(resolve => faces.afterSend(() => { taken.push('alone'); resolve(); }, 25)); // no face sent: go alone
+  assert.ok(performance.now() - started >= 20);
+  assert.deepEqual(taken, ['first', 'second', 'alone']);
+});
+
 test('the model input keeps pose 0–12 and the face nearest the pose nose with its head matrix', () => {
   const pose = Array.from({ length: 33 }, (_, i) => ({ x: i / 100, y: 0.5, z: -0.1, visibility: 0.9 }));
   pose[0] = { x: 0.5, y: 0.3, z: -0.2, visibility: 0.99 };

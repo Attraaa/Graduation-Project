@@ -149,6 +149,53 @@ test('one send at a time and one sample per distinct video frame', async t => {
   await env.controller.stopProcessing();
 });
 
+test('a results handler that returns a promise holds the next frame until it settles', async t => {
+  const handled = deferred();
+  const env = poseEnvironment(t, { send: () => { env.instances[0].callback({ poseLandmarks: [] }); return Promise.resolve(); } });
+  let calls = 0;
+  const pose = await env.controller.initMediaPipe(() => { calls += 1; return calls === 1 ? handled.promise : undefined; });
+  env.controller.startProcessing(env.video);
+  await flush();
+  assert.equal(calls, 1);
+  assert.equal(env.frames.size, 0);
+  handled.resolve();
+  await flush();
+  assert.equal(env.frames.size, 1);
+  env.video.currentTime = 0.1;
+  await env.nextFrame();
+  assert.equal(pose.sends, 2);
+  assert.equal(calls, 2);
+  await env.controller.stopProcessing();
+});
+
+test('a custom schedule decides when the next frame is taken and is cancelled on stop', async t => {
+  const env = poseEnvironment(t);
+  const scheduled = [];
+  let cancelled = 0;
+  const pose = await env.controller.initMediaPipe(() => {});
+  env.controller.startProcessing(env.video, undefined, undefined, next => { scheduled.push(next); return () => { cancelled += 1; }; });
+  await flush();
+  assert.equal(pose.sends, 1);
+  assert.equal(scheduled.length, 1);
+  assert.equal(env.frames.size, 0); // the default analysis timer is not used
+  env.video.currentTime = 0.1;
+  scheduled[0]();
+  await flush();
+  assert.equal(pose.sends, 2);
+  await env.controller.stopProcessing();
+  assert.equal(cancelled, 1);
+});
+
+test('a results handler that fails after waiting reports the error like a failed inference', async t => {
+  const env = poseEnvironment(t, { send: () => { env.instances[0].callback({ poseLandmarks: [] }); return Promise.resolve(); } });
+  const pose = await env.controller.initMediaPipe(() => Promise.reject(new Error('handler failed')));
+  env.controller.startProcessing(env.video);
+  await flush();
+  assert.equal(env.errors.at(-1), 'handler failed');
+  assert.equal(env.frames.size, 0);
+  assert.equal(pose.closes, 1);
+});
+
 test('aborting during initialization suppresses readiness and closes after initialization', async t => {
   const initializing = deferred();
   const env = poseEnvironment(t, { initialize: initializing.promise });

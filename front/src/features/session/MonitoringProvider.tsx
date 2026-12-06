@@ -204,7 +204,7 @@ function MonitoringRuntime({ base, children, upperCamera, portal, configMode, se
         <PostureMonitor key={upper.run} isRunning={upper.isRunning} paused={upper.isPaused} referenceRequest={referenceRequest} cameraRun={cameraRun} deviceId={upper.deviceId} onUpdate={onPosture} recordCapture={beginPostureRecording} balanceSensitivity={sensitivity.balance} habitRule={sensitivity.habit} faces={faces} />
         <EyeMonitor key={`eye:${upper.run}`} shared active={upper.isRunning && upperCamera.connected} paused={upper.isPaused} deviceId={upper.deviceId}
           reference={0} eyeReference={referenceRequest} retryRequest={eyeRetryRequest} sensitivity={sensitivity.eye}
-          onUpdate={onEyeUpdate} onSample={onEyeSample} onFace={faces.push} />
+          onUpdate={onEyeUpdate} onSample={onEyeSample} onFace={faces.push} onFacePending={faces.expect} />
       </CameraContext.Provider>
       <CameraContext.Provider value={keyboardCamera}>
         <KeyboardMonitor key={keyboard.run} isRunning={keyboard.isRunning} paused={keyboard.isPaused} deviceId={keyboard.deviceId} onUpdate={onKeyboard} remapRequest={remapRequest} external />

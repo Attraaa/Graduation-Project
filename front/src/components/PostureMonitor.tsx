@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef } from 'react';
+import type { Results } from '@mediapipe/pose';
 import { AlertCircle, CameraOff } from 'lucide-react';
 import { useWebcam } from '../hooks/useWebcam';
 import { useMediaPipe } from '../hooks/useMediaPipe';
@@ -212,7 +213,7 @@ const PostureMonitor = ({ isRunning, paused = false, referenceRequest = 0, camer
       removeTrackListener = () => track.removeEventListener('ended', ended);
       const loading = import('../features/posture/e19/load').then(module => module.loadNeckModel());
       loading.catch(() => {}); // awaited below; the rejection reaches setup's error path there
-      const pose = await initMediaPipe((results, capturedAtMs) => {
+      const handleResults = (results: Results, capturedAtMs: number) => {
         const video = videoRef.current;
         const canvas = canvasRef.current;
         if (abort.signal.aborted || !model || pausedRef.current || capturedAtMs <= resumeAt || !video || !canvas || capturedGeneration !== runtime.current.generation) return;
@@ -308,6 +309,13 @@ const PostureMonitor = ({ isRunning, paused = false, referenceRequest = 0, camer
           lastUiAt = receivedAtMs;
           publish(snapshot);
         } else publish(snapshot, false);
+      };
+      // The face of this frame may still be in the worker (EyeMonitor). The neck model and the balance score pair each
+      // pose frame with that frame's face, so the frame waits for it (at most FACE_WAIT_MS) and the next frame waits too.
+      const pose = await initMediaPipe((results, capturedAtMs) => {
+        const waiting = faces?.settled(capturedAtMs, capturedGeneration);
+        if (!waiting) return handleResults(results, capturedAtMs);
+        return waiting.then(() => handleResults(results, capturedAtMs));
       }, abort.signal);
       if (abort.signal.aborted) return;
       if (!pose) {
@@ -324,7 +332,9 @@ const PostureMonitor = ({ isRunning, paused = false, referenceRequest = 0, camer
         await video.play();
         if (!abort.signal.aborted) {
           lastFrameAt = performance.now();
-          startProcessing(video, () => { capturedGeneration = runtime.current.frameGeneration ?? -1; capturedVideoTime = runtime.current.videoTime; return previewRef.current ?? video; }, () => !pausedRef.current);
+          startProcessing(video, () => { capturedGeneration = runtime.current.frameGeneration ?? -1; capturedVideoTime = runtime.current.videoTime; return previewRef.current ?? video; }, () => !pausedRef.current,
+            // Take the next frame right after the face analysis takes one, so both read the same canvas frame.
+            faces ? next => faces.afterSend(next) : undefined);
           watchdog = setInterval(() => {
             if (!abort.signal.aborted && !pausedRef.current && lastFrameAt !== null && performance.now() - lastFrameAt > 1500 && latest.current.phase !== 'error') {
               canvasRef.current?.getContext('2d')?.clearRect(0, 0, canvasRef.current.width, canvasRef.current.height);

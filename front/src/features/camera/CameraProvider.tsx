@@ -104,10 +104,9 @@ export default function CameraProvider({ modeId, deviceId, cameraLabel, children
     if (state.track !== track || track.readyState === 'ended') return;
     const draw = () => {
       if (state.track !== track || track.readyState === 'ended') return;
-      if (video.readyState >= 2 && !state.paused) {
-        if (video.currentTime !== state.videoTime || state.frameGeneration !== state.generation) {
-          state.videoTime = video.currentTime; state.frameAt = performance.now();
-        }
+      // Draw only a new camera frame or a changed transform; repeating the same frame only loaded the GPU.
+      if (video.readyState >= 2 && !state.paused && (video.currentTime !== state.videoTime || state.frameGeneration !== state.generation)) {
+        state.videoTime = video.currentTime; state.frameAt = performance.now();
         drawKeyboardFrame(canvas, video, state.profile);
         state.frameGeneration = state.generation;
       }

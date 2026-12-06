@@ -1,5 +1,4 @@
 import { useEffect, useRef } from 'react';
-import type { FaceLandmarker } from '@mediapipe/tasks-vision';
 import { useWebcam } from '../../hooks/useWebcam';
 import { createEyeMeasurement } from './measurement';
 import type { EyeSnapshot } from './measurement';
@@ -7,7 +6,8 @@ import { readEyes } from './observation';
 import { createEyeRunner } from './runner';
 import { eyeCameraChanged, eyeStreamIssue } from './streamStatus';
 import type { EyeCameraSignature } from './streamStatus';
-import { initializeMediaPipe } from '../session/mediaPipeInitialization';
+import { createFaceAnalysis, type FaceAnalysis } from './faceAnalysis';
+import type { FaceResult } from './faceProtocol';
 import { scheduleAnalysisFrame } from '../session/analysisFrame';
 import { useCameraSettings } from '../camera/context';
 import { imageSignature } from '../camera/profile';
@@ -16,12 +16,14 @@ import type { FaceSample } from '../posture/e19/frame';
 
 export type EyeUpdate = { measurement: EyeSnapshot; phase: 'loading' | 'calibrating' | 'observing' | 'unavailable' | 'error'; message: string };
 
-export default function EyeMonitor({ active, deviceId, reference, eyeReference, retryRequest = 0, sensitivity = 'normal', onUpdate, onSample, onFace, shared = false, paused = false }: {
+export default function EyeMonitor({ active, deviceId, reference, eyeReference, retryRequest = 0, sensitivity = 'normal', onUpdate, onSample, onFace, onFacePending, shared = false, paused = false }: {
   onSample: (at: number, snapshot: EyeSnapshot) => void;
   active: boolean; deviceId: string; reference: number; eyeReference: number; retryRequest?: number;
   sensitivity?: EyeSensitivity; onUpdate: (update: EyeUpdate) => void;
   /** Hands each face result (with the head matrix) to the upper-body neck model; blink measurement does not use it. */
   onFace?: (sample: FaceSample) => void;
+  /** A face analysis of capture time t started; the neck model waits for it. The returned function ends it without a result. */
+  onFacePending?: (t: number, generation: number) => () => void;
   shared?: boolean; paused?: boolean;
 }) {
   const { videoRef, startWebcam, stopWebcam, webcamError } = useWebcam();
@@ -32,13 +34,17 @@ export default function EyeMonitor({ active, deviceId, reference, eyeReference, 
   const lastEyeReference = useRef(eyeReference);
   const cameraSignature = useRef<EyeCameraSignature | null>(null);
   const pausedRef = useRef(paused);
+  // Bumped whenever a sample is taken outside the analysis loop; a face answer captured before it is dropped.
+  const sampleEpoch = useRef(0);
   useEffect(() => {
     pausedRef.current = paused;
+    sampleEpoch.current++;
     onSample(performance.now(), measurement.current.sample(performance.now(), null));
   }, [paused, onSample]);
   useEffect(() => {
     if (lastReference.current === reference) return;
     lastReference.current = reference;
+    sampleEpoch.current++;
     const snapshot = measurement.current.recalibrate();
     onSample(performance.now(), snapshot);
     onUpdate({ measurement: snapshot, phase: 'calibrating',
@@ -47,6 +53,7 @@ export default function EyeMonitor({ active, deviceId, reference, eyeReference, 
   useEffect(() => {
     if (lastEyeReference.current === eyeReference) return;
     lastEyeReference.current = eyeReference;
+    sampleEpoch.current++;
     const snapshot = measurement.current.recalibrateEyes();
     onSample(performance.now(), snapshot);
     onUpdate({ measurement: snapshot, phase: 'calibrating',
@@ -65,6 +72,7 @@ export default function EyeMonitor({ active, deviceId, reference, eyeReference, 
     let lastPublished = 0;
     let removeTrackListener = () => {};
     const invalidate = (message: string, phase: EyeUpdate['phase'] = 'unavailable') => {
+      sampleEpoch.current++;
       const at = performance.now(), snapshot = engine.sample(at, null);
       onSample(at, snapshot);
       onUpdate({ measurement: snapshot, phase, message });
@@ -75,7 +83,7 @@ export default function EyeMonitor({ active, deviceId, reference, eyeReference, 
       cancelFrame();
       invalidate(error instanceof Error ? error.message : String(error), 'error');
     };
-    const runner = createEyeRunner<FaceLandmarker>({
+    const runner = createEyeRunner<FaceAnalysis>({
       camera: async () => {
         const stream = shared ? runtime.current.stream : await startWebcam(deviceId || undefined);
         activeDeviceId = stream?.getVideoTracks()[0]?.getSettings().deviceId ?? deviceId;
@@ -90,16 +98,10 @@ export default function EyeMonitor({ active, deviceId, reference, eyeReference, 
       },
       stopCamera: () => { if (!shared) { stopWebcam(); detach(); } },
       ownsCamera: !shared,
-      model: async () => {
-        const { FaceLandmarker, FilesetResolver } = await import('@mediapipe/tasks-vision');
+      model: () => {
         const base = new URL(import.meta.env.BASE_URL, document.baseURI);
-        const files = await FilesetResolver.forVisionTasks(new URL('mediapipe/face/wasm', base).href);
-        return initializeMediaPipe(() => FaceLandmarker.createFromOptions(files, {
-          baseOptions: { modelAssetPath: new URL('models/face_landmarker.task', base).href, delegate: 'CPU' },
-          // The head matrix is extra output for the neck model (E19); landmarks and blendshapes are unchanged.
-          runningMode: 'VIDEO', numFaces: 2, outputFaceBlendshapes: true, outputFacialTransformationMatrixes: true,
-          minFaceDetectionConfidence: 0.6, minFacePresenceConfidence: 0.6, minTrackingConfidence: 0.6,
-        }), true);
+        // Options (faceProtocol.ts) are unchanged; the model runs in a worker, or on the page where that fails.
+        return createFaceAnalysis({ wasm: new URL('mediapipe/face/wasm', base).href, model: new URL('models/face_landmarker.task', base).href });
       },
       ready: async model => {
         const video = shared ? runtime.current.video : videoRef.current;
@@ -107,37 +109,49 @@ export default function EyeMonitor({ active, deviceId, reference, eyeReference, 
         readyAt = performance.now();
         await video.play();
         if (cancelled) return;
+        let busy = false, lastSentAt: number | null = null;
+        const apply = (now: number, result: FaceResult, videoTime: number, generation: number, width: number, height: number) => {
+          onFace?.({ t: now, videoTime, generation, faces: result.faceLandmarks, matrices: result.facialTransformationMatrixes ?? [] });
+          const { observation, reason } = readEyes(result, width, height);
+          const current = engine.sample(now, observation);
+          onSample(now, current);
+          lastFrameAt = now;
+          // Analyze every available frame; render cards at most 10 times per second.
+          if (now - lastPublished >= 100) {
+            onUpdate({ measurement: current,
+              phase: !observation ? 'unavailable' : current.calibrated ? 'observing' : 'calibrating',
+              message: reason ?? (current.calibrated ? '개인 눈 기준으로 양쪽 눈 깜빡임과 얼굴 크기 변화를 관찰합니다.'
+                : current.calibrationPhase === 'eyes' ? `개인 눈 기준을 수집합니다. 양쪽 눈을 3번 깜빡여 주세요. 확인 ${current.calibrationBlinks}/3회`
+                  : cameraChanged ? '카메라 구도가 바뀌어 눈과 거리 기준을 다시 수집합니다. 기존 횟수는 유지합니다.'
+                    : '양쪽 눈을 편안하게 뜨고 3초간 정면을 유지해 주세요. 가림과 조명을 확인해 주세요.'),
+            });
+            lastPublished = now;
+          }
+        };
         const process = (now: number) => {
           if (cancelled) return;
           try {
-            if (!pausedRef.current && !document.hidden && video.readyState >= 2 && video.currentTime !== lastVideoTime
-              && (!shared || runtime.current.frameGeneration === runtime.current.generation) && (lastFrameAt === null || now - lastFrameAt >= 30)) {
+            // One frame in flight; a frame that arrives meanwhile is skipped, as a busy main thread skipped it before.
+            if (!busy && !pausedRef.current && !document.hidden && video.readyState >= 2 && video.currentTime !== lastVideoTime
+              && (!shared || runtime.current.frameGeneration === runtime.current.generation) && (lastSentAt === null || now - lastSentAt >= 30)) {
               const signature = { deviceId: `${activeDeviceId}:${imageSignature(runtime.current.profile)}:${runtime.current.profile.resolution}:${runtime.current.profile.exposureMode}:${runtime.current.profile.exposure}`, width: video.videoWidth, height: video.videoHeight };
               if (eyeCameraChanged(cameraSignature.current, signature)) {
                 engine.recalibrateEyes();
                 cameraChanged = true;
               }
               cameraSignature.current = signature;
-              const videoTime = runtime.current.videoTime;
-              const result = model.detectForVideo((shared ? runtime.current.canvas : previewRef.current) ?? video, now);
-              onFace?.({ t: now, videoTime, generation: runtime.current.generation,
-                faces: result.faceLandmarks, matrices: result.facialTransformationMatrixes ?? [] });
-              const { observation, reason } = readEyes(result, video.videoWidth, video.videoHeight);
-              const current = engine.sample(now, observation);
-              onSample(now, current);
+              const videoTime = runtime.current.videoTime, generation = runtime.current.generation, epoch = sampleEpoch.current;
+              const width = video.videoWidth, height = video.videoHeight;
+              busy = true;
+              lastSentAt = now;
               lastVideoTime = video.currentTime;
-              lastFrameAt = now;
-              // Analyze every available frame; render cards at most 10 times per second.
-              if (now - lastPublished >= 100) {
-                onUpdate({ measurement: current,
-                  phase: !observation ? 'unavailable' : current.calibrated ? 'observing' : 'calibrating',
-                  message: reason ?? (current.calibrated ? '개인 눈 기준으로 양쪽 눈 깜빡임과 얼굴 크기 변화를 관찰합니다.'
-                    : current.calibrationPhase === 'eyes' ? `개인 눈 기준을 수집합니다. 양쪽 눈을 3번 깜빡여 주세요. 확인 ${current.calibrationBlinks}/3회`
-                      : cameraChanged ? '카메라 구도가 바뀌어 눈과 거리 기준을 다시 수집합니다. 기존 횟수는 유지합니다.'
-                        : '양쪽 눈을 편안하게 뜨고 3초간 정면을 유지해 주세요. 가림과 조명을 확인해 주세요.'),
-                });
-                lastPublished = now;
-              }
+              const ended = onFacePending?.(now, generation);
+              model.detect((shared ? runtime.current.canvas : previewRef.current) ?? video, now).then(result => {
+                busy = false;
+                // A sample taken meanwhile (pause, new reference, invalidation) is newer than this frame: drop the answer.
+                if (!cancelled && epoch === sampleEpoch.current && !pausedRef.current) apply(now, result, videoTime, generation, width, height);
+                ended?.();
+              }).catch(error => { busy = false; ended?.(); if (!cancelled) { runner.stop(); fail(error); } });
             }
             cancelFrame = scheduleAnalysisFrame(process);
           } catch (error) { runner.stop(); fail(error); }
@@ -164,7 +178,7 @@ export default function EyeMonitor({ active, deviceId, reference, eyeReference, 
       engine.sample(performance.now(), null);
       runner.stop();
     };
-  }, [active, shared, deviceId, onUpdate, onSample, onFace, startWebcam, stopWebcam, videoRef, connect, detach, runtime, retryRequest]);
+  }, [active, shared, deviceId, onUpdate, onSample, onFace, onFacePending, startWebcam, stopWebcam, videoRef, connect, detach, runtime, retryRequest]);
   if (shared) return null;
   return (
     <div className="relative overflow-hidden rounded-2xl bg-surface-muted">
