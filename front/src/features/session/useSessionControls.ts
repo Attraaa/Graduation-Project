@@ -55,7 +55,8 @@ export function useSessionControls(modeId?: string) {
     current.current.paused = false;
     clock.current.pause();
     const duration = clock.current.seconds();
-    setElapsedSeconds(duration);
+    // The caller gets the run's length (the completion popup); the screen goes back to 00:00 (2026-12-07).
+    setElapsedSeconds(0);
     setIsRunning(false);
     setIsPaused(false);
     return duration;

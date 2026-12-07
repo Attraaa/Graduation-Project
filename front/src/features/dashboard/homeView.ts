@@ -27,3 +27,16 @@ export function homeFocus(search: string, upperRunning: boolean, keyboardRunning
   return requested ?? (keyboardRunning && !upperRunning ? 'keyboard' : 'upper_body');
 }
 export const homePath = (mode: MonitoringMode) => `/dashboard?mode=${mode}`;
+
+/**
+ * The left column of 나란히 보기 stays where it was while the split is shown (2026-12-07): starting the mode on the right
+ * no longer swaps the columns. It is taken from the address, else from the mode that was large when the split opened,
+ * and let go when home goes back to 하나씩 보기.
+ */
+let splitLeft: MonitoringMode | null = null;
+export function homeSplitLeft(layout: HomeLayout, search: string, focus: MonitoringMode): MonitoringMode {
+  if (layout !== 'split') { splitLeft = null; return focus; }
+  const requested = MODES.find(mode => mode === new URLSearchParams(search).get('mode'));
+  splitLeft = requested ?? splitLeft ?? focus;
+  return splitLeft;
+}

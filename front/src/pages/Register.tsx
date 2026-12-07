@@ -97,22 +97,33 @@ const Register = () => {
       <form onSubmit={handleRegister} className="auth-form">
         <label className="auth-field"><span>닉네임</span><input type="text" name="nickname" autoComplete="nickname" className="ui-input"
           value={formData.nickname} onChange={handleChange} required /></label>
-        <label className="auth-field"><span>아이디</span><input type="text" name="userId" autoComplete="username"
-          aria-describedby={idMessage ? 'register-id-status' : undefined} className="ui-input" value={formData.userId} onChange={handleChange} required /></label>
-        {idMessage && <p id="register-id-status" role="status" className={`auth-msg ${idMessage.includes('가능') ? 'is-ok' : 'is-error'}`}>{idMessage}</p>}
+        {/* The ID check sits on the label line, so it appears without moving the fields below (2026-12-07). */}
+        <div className="auth-field">
+          <div className="auth-label">
+            <label htmlFor="register-id">아이디</label>
+            <p id="register-id-status" role="status" title={idMessage || undefined}
+              className={`auth-msg ${idMessage.includes('가능') ? 'is-ok' : 'is-error'}`}>{idMessage}</p>
+          </div>
+          <input type="text" name="userId" id="register-id" autoComplete="username" aria-describedby={idMessage ? 'register-id-status' : undefined}
+            className="ui-input" value={formData.userId} onChange={handleChange} required />
+        </div>
         <div className="auth-field">
           <label htmlFor="register-email">이메일</label>
           <div className="auth-row">
-            <input type="email" name="email" id="register-email" aria-describedby={emailNotice ? 'register-email-status register-email-help' : 'register-email-help'}
+            <input type="email" name="email" id="register-email" aria-describedby={emailNotice ? 'register-email-status' : 'register-email-help'}
               autoComplete="email" className="ui-input" value={formData.email} onChange={handleChange} required />
             <button type="button" onClick={() => void sendCode()} disabled={sending} className="ui-btn">
               {sending ? '보내는 중…' : codeSent ? '다시 받기' : '인증 코드 받기'}
             </button>
           </div>
         </div>
-        {emailNotice && <p id="register-email-status" role="status" className={`auth-msg ${emailNotice.ok ? 'text-muted' : 'is-error'}`}>{emailNotice.text}</p>}
+        {/* One two-line slot under the email: the help, or the answer to 인증 코드 받기 in its place (2026-12-07). */}
+        <div className="auth-slot">
+          {emailNotice
+            ? <p id="register-email-status" role="status" className={`auth-msg ${emailNotice.ok ? 'text-muted' : 'is-error'}`}>{emailNotice.text}</p>
+            : <p id="register-email-help" className="auth-note">아이디를 찾거나 비밀번호를 재설정할 때 이 이메일로 보내 드려요.</p>}
+        </div>
         {codeSent && <CodeInput label="인증 코드 6자리" value={formData.code} onChange={code => setFormData(current => ({ ...current, code }))} />}
-        <p id="register-email-help" className="auth-note">아이디를 찾거나 비밀번호를 재설정할 때 이 이메일로 보내 드려요.</p>
         <label className="auth-field"><span>비밀번호</span><input type="password" name="password" autoComplete="new-password" className="ui-input"
           value={formData.password} onChange={handleChange} required /></label>
         <label className="auth-field"><span>비밀번호 확인</span><input type="password" name="confirmPassword" autoComplete="new-password" className="ui-input"

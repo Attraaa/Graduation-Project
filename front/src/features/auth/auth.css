@@ -1,8 +1,10 @@
 /* Sign-in screens in the app-template look (시안 2 앱 템플릿형, 2026-12-01 team feedback): one card on a plain white
    background (2026-12-02; a soft green glow before, the page grey in the dark theme), a picture band on top of the login
    card, fields below. */
-.auth-page { display: grid; place-items: center; overflow-y: auto; padding: 24px; background: var(--color-surface); color: var(--color-heading); }
-.auth-card { width: 420px; max-width: 100%; overflow: hidden; border: 1px solid var(--color-border); border-radius: 18px; background: var(--color-surface); box-shadow: 0 16px 40px rgb(0 0 0 / .08); }
+/* Centred with auto margins, not place-items: a card taller than the window (a message or the code boxes added) scrolls
+   from its top instead of losing it above the window (2026-12-07). */
+.auth-page { display: flex; overflow-y: auto; padding: 24px; background: var(--color-surface); color: var(--color-heading); }
+.auth-card { flex: none; margin: auto; width: 420px; max-width: 100%; overflow: hidden; border: 1px solid var(--color-border); border-radius: 18px; background: var(--color-surface); box-shadow: 0 16px 40px rgb(0 0 0 / .08); }
 .dark-theme .auth-card { box-shadow: 0 16px 40px rgb(0 0 0 / .45); }
 .auth-hero { display: flex; height: 118px; align-items: center; justify-content: center; gap: 10px; background: color-mix(in srgb, var(--color-primary) 12%, var(--color-surface)); font-size: 22px; font-weight: 800; }
 .auth-hero img { width: 48px; height: 48px; border-radius: 12px; box-shadow: 0 6px 14px rgb(0 0 0 / .12); }
@@ -21,6 +23,13 @@
 /* The main button of each sign-in screen (시작하기, 가입하기, …) is a light green fill without a border (2026-12-02). */
 .auth-card .ui-btn.is-primary { border-color: transparent; }
 .auth-msg { margin-top: -4px; font-size: 12px; font-weight: 600; }
+/* A field whose label line also holds its check (아이디: 사용 가능한·이미 사용 중인), one line, so nothing below moves. */
+.auth-label { display: flex; min-width: 0; align-items: baseline; justify-content: space-between; gap: 10px; }
+.auth-label > label { flex: none; }
+.auth-label > .auth-msg { min-width: 0; margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* Room for two lines under the email, whether it shows the help or the answer to 인증 코드 받기. */
+.auth-slot { min-height: 36px; margin-top: -4px; line-height: 18px; }
+.auth-slot > .auth-msg { margin-top: 0; }
 .auth-msg.is-ok { color: var(--color-primary-soft-text); }
 .auth-msg.is-error { color: var(--color-danger-text); }
 .auth-note { color: var(--color-muted); font-size: 12px; }

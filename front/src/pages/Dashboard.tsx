@@ -4,7 +4,7 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import Page from '../components/layout/Page';
 import { usePane, usePaneDrag, type PaneDock, type PaneDrag } from '../components/layout/pane';
 import { CameraButton, KeyboardCard, ModeIcon, ModeMetrics, RecaptureButton, UpperCard } from '../features/dashboard/ModeCards';
-import { homeFocus, homePath, setHomeLayout, useHomeLayout } from '../features/dashboard/homeView';
+import { homeFocus, homePath, homeSplitLeft, setHomeLayout, useHomeLayout } from '../features/dashboard/homeView';
 import CameraGuidance from '../features/posture/CameraGuidance';
 import KeyboardGuidance from '../features/session/KeyboardGuidance';
 import LiveScoreChart from '../features/session/LiveScoreChart';
@@ -99,7 +99,7 @@ const Dashboard = () => {
   const end = useEndMeasurement();
   const layout = useHomeLayout();
   const pane = usePane('home');
-  const mode = homeFocus(search, upper.controls.isRunning, keyboard.controls.isRunning);
+  const mode = homeSplitLeft(layout, search, homeFocus(search, upper.controls.isRunning, keyboard.controls.isRunning));
   const other = otherMode(mode);
   // One drag moves between the closed pane, the pane and 나란히 보기 as it crosses their snap points.
   const dock: PaneDock = layout === 'split' ? 'wide' : pane.open ? 'pane' : 'closed';

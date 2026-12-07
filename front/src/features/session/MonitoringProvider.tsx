@@ -61,17 +61,20 @@ export default function MonitoringProvider({ children }: { children: ReactNode }
   const [configMode, setConfigMode] = useState<MonitoringMode>('upper_body');
   const openCamera = useCallback((mode: string, ratio: number) => { setConfigMode(mode === 'keyboard' ? 'keyboard' : 'upper_body'); open(ratio); }, [open]);
   const onPosture = useCallback((value: MonitorSnapshot) => {
-    setSnapshot(value);
     const current = upperState();
+    // A stopped run leaves no trace on screen (2026-12-07): the flush a monitor sends on stop is not shown.
+    if (!current.running) return;
+    setSnapshot(value);
     if (value.phase === 'error' && current.running) {
       systemIssue('upper', String(current.run), 'upper-analysis'); failUpper(); eyeSink.current?.finish();
     }
     setUpperTrend(points => appendTrend(points, { at: performance.now(), neck: value.neck.currentScore, balance: value.balance.currentScore, keyboard: null }));
   }, [failUpper, upperState]);
   const onKeyboard = useCallback((value: KeyboardMonitorSnapshot) => {
+    const current = keyboardState();
+    if (!current.running) return;
     observeKeyboard(value);
     setKeys(value);
-    const current = keyboardState();
     if (value.phase === 'error' && current.running) { systemIssue('keyboard', String(current.run), 'keyboard-analysis'); failKeyboard(); }
     // A newly judged press plots the average of the last 50 judged presses; no idle synthetic scores.
     if (value.latest && value.latest.id !== lastPress.current) {
@@ -82,6 +85,7 @@ export default function MonitoringProvider({ children }: { children: ReactNode }
   }, [failKeyboard, keyboardState, observeKeyboard]);
   const onEyeSample = useCallback((at: number, value: EyeSnapshot) => eyeSink.current?.sample(at, value), []);
   const onEyeUpdate = useCallback((value: EyeUpdate) => {
+    if (!upperState().running) return;
     observeEye(value);
     setEye(value);
     // A retry can resume this eye recording while the upper-body session stays open.
@@ -159,7 +163,21 @@ export default function MonitoringProvider({ children }: { children: ReactNode }
     }, 1000);
     return () => window.clearInterval(timer);
   }, [keyboard.isRunning, keyboard.isPaused]);
-  const stopUpper = upper.stop, stopKeyboard = keyboard.stop;
+  // After 중지 the home screen starts clean for the next activity (2026-12-07): scores, the last 5 minutes and the counts
+  // go back to their empty state, the time to 00:00 (useSessionControls), and what the monitors send after the stop is
+  // not shown (onPosture, onKeyboard, onEyeUpdate). A run stopped by an error (fail) keeps its state, so the error stays
+  // readable until the next start.
+  const { stop: endUpper } = upper, { stop: endKeyboard } = keyboard;
+  const stopUpper = useCallback(() => {
+    const seconds = endUpper();
+    setSnapshot(createMonitorSnapshot()); setEye(initialEye()); setUpperTrend([]);
+    return seconds;
+  }, [endUpper]);
+  const stopKeyboard = useCallback(() => {
+    const seconds = endKeyboard();
+    lastPress.current = null; setKeys(initialKeyboardSnapshot); setKeyboardTrend([]);
+    return seconds;
+  }, [endKeyboard]);
   useEffect(() => window.motiKeyboard?.onHalt(() => { stopUpper(); stopKeyboard(); close(); }), [stopUpper, stopKeyboard, close]);
   useEffect(() => {
     const stop = () => { stopUpper(); stopKeyboard(); eyeSink.current?.finish(); };
@@ -167,8 +185,8 @@ export default function MonitoringProvider({ children }: { children: ReactNode }
     return () => window.removeEventListener('moti-stop-measurement', stop);
   }, [stopUpper, stopKeyboard]);
   const base: BaseState = {
-    upper: { controls: { ...upper, pause: () => { upper.pause(); setUpperTrend(points => appendTrend(points, { at: performance.now(), neck: null, balance: null, keyboard: null })); } }, snapshot, eye, trend: upperTrend, start: startUpper, recalibrate },
-    keyboard: { controls: { ...keyboard, pause: () => { keyboard.pause(); setKeyboardTrend(points => appendTrend(points, { at: performance.now(), neck: null, balance: null, keyboard: null })); } }, snapshot: keys, trend: keyboardTrend, start: startKeyboard, remap: remapKeyboard },
+    upper: { controls: { ...upper, stop: stopUpper, pause: () => { upper.pause(); setUpperTrend(points => appendTrend(points, { at: performance.now(), neck: null, balance: null, keyboard: null })); } }, snapshot, eye, trend: upperTrend, start: startUpper, recalibrate },
+    keyboard: { controls: { ...keyboard, stop: stopKeyboard, pause: () => { keyboard.pause(); setKeyboardTrend(points => appendTrend(points, { at: performance.now(), neck: null, balance: null, keyboard: null })); } }, snapshot: keys, trend: keyboardTrend, start: startKeyboard, remap: remapKeyboard },
   };
   return <CameraProvider modeId="upper_body" deviceId={upper.deviceId} cameraLabel={deviceLabel(upper)} paused={upper.isPaused} onOpen={openCamera}>
     {error && <p role="alert" className="px-4 py-2 text-sm text-danger-text">{error}</p>}
